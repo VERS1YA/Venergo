@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Venergo — График отключения света · Винницкая область 6.1</title>
+    <meta name="description" content="Мониторинг графиков отключения света в Винницкой области (очередь 6.1) с таймером, интерактивной шкалой, виджетами и предварительными уведомлениями." />
+    <meta property="og:title" content="Venergo — График отключения света · Винницкая область 6.1" />
+    <meta property="og:description" content="Мониторинг графиков отключения света в Винницкой области (очередь 6.1) с таймером, интерактивной шкалой, виджетами и предварительными уведомлениями." />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="theme-color" content="#141416" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Venergo" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="icon" type="image/png" href="/logo.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('venergo:theme');
+          var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          var hour = new Date().getHours();
+          var smartDark = hour < 8 || hour >= 18;
+          var isDark = saved
+            ? (saved === 'dark' || (saved === 'system' && prefersDark) || (saved === 'smart' && smartDark))
+            : true;
+          if (isDark) document.documentElement.classList.add('dark');
+          var themeMeta = document.querySelector('meta[name="theme-color"]');
+          if (themeMeta) {
+            themeMeta.setAttribute('content', isDark ? '#141416' : '#EFE6D8');
+          }
+        } catch (e) {
+          document.documentElement.classList.add('dark');
+        }
+      })();
+    </script>
+  </head>
+  <body class="bg-[#EFE6D8] text-[#3D281E] dark:bg-[#141416] dark:text-neutral-100 antialiased selection:bg-blue-600/20 selection:text-blue-700 dark:selection:text-blue-300">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

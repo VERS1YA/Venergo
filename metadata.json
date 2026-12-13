@@ -1,0 +1,6 @@
+{
+  "name": "Venergo",
+  "description": "Мониторинг графиков отключения света в Винницкой области (очередь 6.1) с таймером, интерактивной шкалой, виджетами и предварительными уведомлениями.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
