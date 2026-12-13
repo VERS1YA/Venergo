@@ -1,4 +1,10 @@
-import type { ScheduleData, TimeInterval } from '../types/schedule';
+import type {
+  DailyStatRecord,
+  ScheduleData,
+  StatsHistoryMap,
+  StatsPeriod,
+  TimeInterval,
+} from '../types/schedule';
 
 export const KYIV_TZ = 'Europe/Kyiv';
 
@@ -177,6 +183,143 @@ export function computeDayStats(intervals: TimeInterval[]): DayStats {
   };
 }
 
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const MAX_HISTORY_DAYS = 90;
+
+export function isValidIsoDate(dateStr: string): boolean {
+  return ISO_DATE_RE.test(dateStr);
+}
+
+export function shiftIsoDate(isoDate: string, deltaDays: number): string {
+  const [y, m, d] = isoDate.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d + deltaDays, 12, 0, 0));
+  const yy = dt.getUTCFullYear();
+  const mm = String(dt.getUTCMonth() + 1).padStart(2, '0');
+  const dd = String(dt.getUTCDate()).padStart(2, '0');
+  return `${yy}-${mm}-${dd}`;
+}
+
+function pruneHistory(history: StatsHistoryMap): StatsHistoryMap {
+  const keys = Object.keys(history)
+    .filter((k) => isValidIsoDate(k))
+    .sort()
+    .slice(-MAX_HISTORY_DAYS);
+  const next: StatsHistoryMap = {};
+  for (const key of keys) {
+    next[key] = history[key];
+  }
+  return next;
+}
+
+export function recordTodayStats(
+  history: StatsHistoryMap,
+  schedule: ScheduleData
+): StatsHistoryMap {
+  if (!isValidIsoDate(schedule.todayDate)) {
+    return history;
+  }
+
+  const todayStats = computeDayStats(schedule.intervals.today);
+  const record: DailyStatRecord = {
+    date: schedule.todayDate,
+    powerOnMinutes: todayStats.powerOnMinutes,
+    outageMinutes: todayStats.outageMinutes,
+    intervalCount: todayStats.intervalCount,
+    updatedAt: schedule.serverSyncedAt || schedule.fetchedAt || new Date().toISOString(),
+  };
+
+  return pruneHistory({
+    ...history,
+    [schedule.todayDate]: record,
+  });
+}
+
+export function mergeStatsHistory(
+  localHistory: StatsHistoryMap,
+  serverHistory: StatsHistoryMap
+): StatsHistoryMap {
+  const merged: StatsHistoryMap = { ...localHistory };
+  for (const [dateKey, serverRec] of Object.entries(serverHistory)) {
+    if (!isValidIsoDate(dateKey) || !serverRec) continue;
+    const localRec = merged[dateKey];
+    if (!localRec || serverRec.updatedAt >= localRec.updatedAt) {
+      merged[dateKey] = serverRec;
+    }
+  }
+  return pruneHistory(merged);
+}
+
+export interface PeriodStats {
+  period: StatsPeriod;
+  powerOnMinutes: number;
+  outageMinutes: number;
+  availabilityPercent: number;
+  offPercent: number;
+  daysCount: number;
+}
+
+export function computePeriodStats(
+  period: StatsPeriod,
+  schedule: ScheduleData,
+  history: StatsHistoryMap,
+  kyivNow: KyivNow
+): PeriodStats {
+  const todayStats = computeDayStats(schedule.intervals.today);
+  if (period === 'today') {
+    const offPercent = Math.max(0, 100 - todayStats.availabilityPercent);
+    return {
+      period,
+      powerOnMinutes: todayStats.powerOnMinutes,
+      outageMinutes: todayStats.outageMinutes,
+      availabilityPercent: todayStats.availabilityPercent,
+      offPercent,
+      daysCount: 1,
+    };
+  }
+
+  const refDate = isValidIsoDate(schedule.todayDate) ? schedule.todayDate : kyivNow.dateStr;
+  const spanDays = period === 'week' ? 7 : 30;
+  const startDate = shiftIsoDate(refDate, -(spanDays - 1));
+
+  let powerOnMinutes = todayStats.powerOnMinutes;
+  let outageMinutes = todayStats.outageMinutes;
+  let daysCount = 1;
+
+  for (const [dateKey, rec] of Object.entries(history)) {
+    if (!isValidIsoDate(dateKey)) continue;
+    if (dateKey === refDate) continue;
+    if (dateKey >= startDate && dateKey <= refDate) {
+      powerOnMinutes += Math.max(0, Math.min(1440, rec.powerOnMinutes));
+      outageMinutes += Math.max(0, Math.min(1440, rec.outageMinutes));
+      daysCount += 1;
+    }
+  }
+
+  const totalMinutes = powerOnMinutes + outageMinutes;
+  const availabilityPercent =
+    totalMinutes > 0 ? Math.round((powerOnMinutes / totalMinutes) * 100) : 100;
+  const offPercent = Math.max(0, 100 - availabilityPercent);
+
+  return {
+    period,
+    powerOnMinutes,
+    outageMinutes,
+    availabilityPercent,
+    offPercent,
+    daysCount,
+  };
+}
+
+export function formatDaysCountLabel(days: number): string {
+  const mod10 = days % 10;
+  const mod100 = days % 100;
+  if (mod10 === 1 && mod100 !== 11) return `За ${days} день`;
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) {
+    return `За ${days} дня`;
+  }
+  return `За ${days} дней`;
+}
+
 export interface DayPowerInterval {
   start: string;
   end: string;
@@ -230,6 +373,7 @@ export interface HourlyBlock {
   onMinutes: number;
   firstHalfOffMinutes: number;
   secondHalfOffMinutes: number;
+  segments: DayPowerInterval[];
 }
 
 export function getHourlyBlocks(intervals: TimeInterval[]): HourlyBlock[] {
@@ -242,6 +386,8 @@ export function getHourlyBlocks(intervals: TimeInterval[]): HourlyBlock[] {
     const hEnd = (h + 1) * 60;
     let firstHalfOffMinutes = 0;
     let secondHalfOffMinutes = 0;
+    const segments: DayPowerInterval[] = [];
+    let cursor = hStart;
 
     for (const [startStr, endStr] of norm) {
       const iStart = timeToMinutes(startStr);
@@ -258,6 +404,35 @@ export function getHourlyBlocks(intervals: TimeInterval[]): HourlyBlock[] {
       if (o2End > o2Start) {
         secondHalfOffMinutes += o2End - o2Start;
       }
+
+      const overlapStart = Math.max(hStart, iStart);
+      const overlapEnd = Math.min(hEnd, iEnd);
+      if (overlapEnd > overlapStart) {
+        if (overlapStart > cursor) {
+          segments.push({
+            start: minutesToTime(cursor),
+            end: minutesToTime(overlapStart),
+            isPowerOn: true,
+            durationMinutes: overlapStart - cursor,
+          });
+        }
+        segments.push({
+          start: minutesToTime(overlapStart),
+          end: minutesToTime(overlapEnd),
+          isPowerOn: false,
+          durationMinutes: overlapEnd - overlapStart,
+        });
+        cursor = Math.max(cursor, overlapEnd);
+      }
+    }
+
+    if (cursor < hEnd) {
+      segments.push({
+        start: minutesToTime(cursor),
+        end: minutesToTime(hEnd),
+        isPowerOn: true,
+        durationMinutes: hEnd - cursor,
+      });
     }
 
     const offMinutes = firstHalfOffMinutes + secondHalfOffMinutes;
@@ -274,6 +449,7 @@ export function getHourlyBlocks(intervals: TimeInterval[]): HourlyBlock[] {
       onMinutes: 60 - offMinutes,
       firstHalfOffMinutes,
       secondHalfOffMinutes,
+      segments,
     });
   }
 

@@ -51,6 +51,18 @@ export interface WidgetInstance {
   size: 'compact' | 'wide';
 }
 
+export type StatsPeriod = 'today' | 'week' | 'month';
+
+export interface DailyStatRecord {
+  date: string;
+  powerOnMinutes: number;
+  outageMinutes: number;
+  intervalCount: number;
+  updatedAt: string;
+}
+
+export type StatsHistoryMap = Record<string, DailyStatRecord>;
+
 export interface InAppAlert {
   id: string;
   title: string;

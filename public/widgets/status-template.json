@@ -1,0 +1,77 @@
+{
+  "type": "AdaptiveCard",
+  "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+  "version": "1.5",
+  "body": [
+    {
+      "type": "Container",
+      "items": [
+        {
+          "type": "ColumnSet",
+          "columns": [
+            {
+              "type": "Column",
+              "width": "stretch",
+              "items": [
+                {
+                  "type": "TextBlock",
+                  "text": "Venergo · Очередь ${queue}",
+                  "weight": "Bolder",
+                  "size": "Small",
+                  "isSubtle": true,
+                  "wrap": true
+                },
+                {
+                  "type": "TextBlock",
+                  "text": "${statusText}",
+                  "weight": "Bolder",
+                  "size": "Large",
+                  "color": "${statusColor}",
+                  "spacing": "Small",
+                  "wrap": true
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "FactSet",
+          "spacing": "Medium",
+          "facts": [
+            {
+              "title": "${countdownTitle}:",
+              "value": "${targetTimeLabel}"
+            },
+            {
+              "title": "Текущий интервал:",
+              "value": "${currentWindow}"
+            },
+            {
+              "title": "${nextEventTitle}:",
+              "value": "${nextEventWindow}"
+            }
+          ]
+        },
+        {
+          "type": "TextBlock",
+          "text": "Обновлено в ${updatedAt}",
+          "size": "Small",
+          "isSubtle": true,
+          "spacing": "Small"
+        }
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "type": "Action.Execute",
+      "title": "Обновить",
+      "verb": "refresh"
+    },
+    {
+      "type": "Action.Execute",
+      "title": "Открыть",
+      "verb": "open_overview"
+    }
+  ]
+}

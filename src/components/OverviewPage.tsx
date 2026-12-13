@@ -1,24 +1,49 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   AlertTriangle,
   Bell,
+  Clock,
+  PieChart,
   Power,
   PowerOff,
   Zap,
   ZapOff,
 } from 'lucide-react';
-import type { NotificationSettings, ScheduleData } from '../types/schedule';
+import type {
+  NotificationSettings,
+  ScheduleData,
+  StatsHistoryMap,
+  StatsPeriod,
+} from '../types/schedule';
 import {
+  computePeriodStats,
   computePowerState,
   formatCountdownHMS,
+  formatDaysCountLabel,
   formatHumanDuration,
+  formatShortDate,
   getDayPowerIntervals,
   timeToMinutes,
   type KyivNow,
 } from '../utils/scheduleEngine';
 
+const STATS_PERIOD_STORAGE_KEY = 'venergo:stats-period';
+
+function loadSavedPeriod(): StatsPeriod {
+  try {
+    const saved = localStorage.getItem(STATS_PERIOD_STORAGE_KEY);
+    if (saved === 'today' || saved === 'week' || saved === 'month') {
+      return saved;
+    }
+  } catch {
+    // ignore
+  }
+  return 'today';
+}
+
 interface OverviewPageProps {
   schedule: ScheduleData | null;
+  statsHistory: StatsHistoryMap;
   kyivNow: KyivNow;
   notificationSettings: NotificationSettings;
   onOpenNotifications: () => void;
@@ -26,10 +51,21 @@ interface OverviewPageProps {
 
 export const OverviewPage: React.FC<OverviewPageProps> = ({
   schedule,
+  statsHistory,
   kyivNow,
   notificationSettings,
   onOpenNotifications,
 }) => {
+  const [statsPeriod, setStatsPeriod] = useState<StatsPeriod>(loadSavedPeriod);
+
+  const handleChangePeriod = (period: StatsPeriod) => {
+    setStatsPeriod(period);
+    try {
+      localStorage.setItem(STATS_PERIOD_STORAGE_KEY, period);
+    } catch {
+      // ignore
+    }
+  };
   if (!schedule) {
     return (
       <div className="space-y-5">
@@ -51,8 +87,9 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
     minutesUntilOutage !== null &&
     minutesUntilOutage <= notificationSettings.leadMinutes;
 
-  const onPercent = state.todayStats.availabilityPercent;
-  const offPercent = Math.max(0, 100 - onPercent);
+  const periodStats = computePeriodStats(statsPeriod, schedule, statsHistory, kyivNow);
+  const onPercent = periodStats.availabilityPercent;
+  const offPercent = periodStats.offPercent;
   const dominantPercent = Math.max(onPercent, offPercent);
   const ringRadius = 36;
   const ringCircumference = 2 * Math.PI * ringRadius;
@@ -96,7 +133,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
           <div className="lg:col-span-7 space-y-3 min-w-0">
             <div className="flex items-center gap-3">
               <div
-                className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+                className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${
                   state.isPowerOn
                     ? isApproachingOutage
                       ? 'bg-amber-500/20 text-amber-500 dark:text-amber-400'
@@ -159,7 +196,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
           {/* Плашка следующее включение/отключение (показывает интервал следующего события) */}
           <div className="lg:col-span-5 min-w-0">
             {state.isPowerOn ? (
-              <div className="rounded-xl bg-[#DCCEB8] dark:bg-[#141416] p-3.5 sm:p-4 space-y-1.5">
+              <div className="rounded-xl bg-[#DCCEB8] dark:bg-[#141416] p-3.5 space-y-1.5">
                 <div className="flex items-center gap-2 type-caption uppercase tracking-wider text-[#6E5444] dark:text-neutral-400">
                   <PowerOff
                     className="w-5 h-5 text-red-700 dark:text-red-400 shrink-0"
@@ -185,7 +222,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                 )}
               </div>
             ) : (
-              <div className="rounded-xl bg-[#DCCEB8] dark:bg-[#141416] p-3.5 sm:p-4 space-y-1.5">
+              <div className="rounded-xl bg-[#DCCEB8] dark:bg-[#141416] p-3.5 space-y-1.5">
                 <div className="flex items-center gap-2 type-caption uppercase tracking-wider text-[#6E5444] dark:text-neutral-400">
                   <Power
                     className="w-5 h-5 text-green-700 dark:text-green-400 shrink-0"
@@ -220,12 +257,17 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
       </section>
 
       {/* Блок 2: Интервалы на сегодня (Есть / Нет) */}
-      <section className="rounded-2xl bg-[#E5D9C6] shadow-xs dark:shadow-none dark:bg-[#1C1C1F] p-3.5 sm:p-4 space-y-2.5">
-        <h2 className="font-display type-heading text-[#3D281E] dark:text-white">
-          Интервалы
-        </h2>
+      <section className="rounded-2xl bg-[#E5D9C6] shadow-xs dark:shadow-none dark:bg-[#1C1C1F] p-4 sm:p-5 space-y-3">
+        <div className="flex items-center gap-3">
+          <div className="w-9 h-9 rounded-lg bg-[#DCCEB8] dark:bg-[#141416] text-[#5A4234] dark:text-neutral-200 flex items-center justify-center shrink-0">
+            <Clock className="w-5 h-5 shrink-0" aria-hidden="true" />
+          </div>
+          <h2 className="font-display type-heading text-[#3D281E] dark:text-white">
+            Интервалы
+          </h2>
+        </div>
 
-        <div className="grid grid-cols-2 gap-1.5 sm:gap-2">
+        <div className="grid grid-cols-2 gap-2">
           {dayIntervals.map((item, idx) => {
             const sMin = timeToMinutes(item.start);
             const eMin = timeToMinutes(item.end);
@@ -245,7 +287,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
               >
                 <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
                   <span
-                    className={`w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full shrink-0 ${
+                    className={`w-2.5 h-2.5 rounded-full shrink-0 ${
                       item.isPowerOn ? 'bg-green-500' : 'bg-red-500'
                     }`}
                     aria-hidden="true"
@@ -275,11 +317,51 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
         </div>
       </section>
 
-      {/* Блок: Сегодня (3 блока в одну строку: Есть, Нет, Диаграмма) */}
-      <section className="rounded-2xl bg-[#E5D9C6] shadow-xs dark:shadow-none dark:bg-[#1C1C1F] p-3.5 sm:p-4 space-y-2.5">
-        <h2 className="font-display type-heading text-[#3D281E] dark:text-white">
-          Сегодня
-        </h2>
+      {/* Блок: Статистика (Сегодня / Неделя / Месяц) */}
+      <section className="rounded-2xl bg-[#E5D9C6] shadow-xs dark:shadow-none dark:bg-[#1C1C1F] p-4 sm:p-5 space-y-3">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-9 h-9 rounded-lg bg-[#DCCEB8] dark:bg-[#141416] text-[#5A4234] dark:text-neutral-200 flex items-center justify-center shrink-0">
+              <PieChart className="w-5 h-5 shrink-0" aria-hidden="true" />
+            </div>
+            <h2 className="font-display type-heading text-[#3D281E] dark:text-white whitespace-nowrap">
+              Статистика
+            </h2>
+          </div>
+
+          <span className="type-caption text-[#6E5444] dark:text-neutral-400 whitespace-nowrap shrink-0">
+            {statsPeriod === 'today'
+              ? formatShortDate(schedule.todayDate)
+              : formatDaysCountLabel(periodStats.daysCount)}
+          </span>
+        </div>
+
+        <div
+          role="group"
+          aria-label="Выбор периода статистики"
+          className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[#DCCEB8] dark:bg-[#141416] w-full"
+        >
+          {(
+            [
+              { id: 'today', label: 'Сегодня' },
+              { id: 'week', label: 'Неделя' },
+              { id: 'month', label: 'Месяц' },
+            ] as const
+          ).map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => handleChangePeriod(item.id)}
+              className={`min-h-[36px] px-2 sm:px-3.5 py-1.5 type-body rounded-lg transition-colors whitespace-nowrap text-center ${
+                statsPeriod === item.id
+                  ? 'bg-[#E5D9C6] dark:bg-[#1C1C1F] text-[#3D281E] dark:text-white shadow-xs dark:shadow-none'
+                  : 'text-[#6E5444] dark:text-neutral-400 hover:text-[#3D281E] dark:hover:text-white'
+              }`}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
 
         <div className="grid grid-cols-3 gap-2 sm:gap-3 items-stretch">
           {/* Есть */}
@@ -289,7 +371,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
               <span>Есть</span>
             </div>
             <div className="flex-1 flex items-center justify-center text-center font-mono type-body font-bold text-[#3D281E] dark:text-white leading-tight break-words">
-              {formatHumanDuration(state.todayStats.powerOnMinutes)}
+              {formatHumanDuration(periodStats.powerOnMinutes)}
             </div>
           </div>
 
@@ -300,16 +382,16 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
               <span>Нет</span>
             </div>
             <div className="flex-1 flex items-center justify-center text-center font-mono type-body font-bold text-[#3D281E] dark:text-white leading-tight break-words">
-              {formatHumanDuration(state.todayStats.outageMinutes)}
+              {formatHumanDuration(periodStats.outageMinutes)}
             </div>
           </div>
 
           {/* Диаграмма */}
           <div className="rounded-xl bg-[#DCCEB8] dark:bg-[#141416] p-2.5 sm:p-3 flex items-center justify-center min-w-0">
-            <div className="relative w-14 h-14 sm:w-20 sm:h-20 shrink-0 flex items-center justify-center">
+            <div className="relative w-16 h-16 sm:w-[72px] sm:h-[72px] shrink-0 flex items-center justify-center">
               <svg
                 viewBox="0 0 96 96"
-                className="w-14 h-14 sm:w-20 sm:h-20 -rotate-90"
+                className="w-16 h-16 sm:w-[72px] sm:h-[72px] -rotate-90"
                 aria-label={`Есть ${onPercent}%, нет ${offPercent}%`}
               >
                 <circle
@@ -317,7 +399,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                   cy="48"
                   r={ringRadius}
                   fill="none"
-                  strokeWidth="10"
+                  strokeWidth="9"
                   className="stroke-red-500"
                 />
                 <circle
@@ -325,13 +407,13 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                   cy="48"
                   r={ringRadius}
                   fill="none"
-                  strokeWidth="10"
+                  strokeWidth="9"
                   strokeDasharray={`${onStrokeLength} ${ringCircumference}`}
                   strokeLinecap="butt"
                   className="stroke-green-500 transition-all duration-500"
                 />
               </svg>
-              <span className="absolute font-mono type-body text-[#3D281E] dark:text-white">
+              <span className="absolute font-mono type-body font-bold text-[#3D281E] dark:text-white">
                 {dominantPercent}%
               </span>
             </div>

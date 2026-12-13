@@ -64,7 +64,7 @@ export const TimelineTrack: React.FC<TimelineTrackProps> = ({
   };
 
   const isInteractive = Boolean(onSelectHour);
-  const trackHeight = compact ? 'h-6' : isInteractive ? 'h-12' : 'h-8';
+  const trackHeight = compact ? 'h-6' : isInteractive ? 'h-11' : 'h-8';
   const currentHour =
     currentMinutes !== null ? Math.max(0, Math.min(23, Math.floor(currentMinutes / 60))) : null;
 

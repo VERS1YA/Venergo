@@ -5,19 +5,55 @@ import { OverviewPage } from './components/OverviewPage';
 import { SchedulePage } from './components/SchedulePage';
 import { SettingsPage } from './components/SettingsPage';
 import { TopNav } from './components/TopNav';
+import type { WidgetPreset } from './components/WidgetCard';
 import { useNotifications } from './hooks/useNotifications';
-import { useOnlineStatus } from './hooks/usePWAInstall';
+import { useOnlineStatus, usePWAInstall } from './hooks/usePWAInstall';
 import type {
   AppPage,
   AutoRefreshIntervalMinutes,
   ScheduleData,
+  StatsHistoryMap,
   ThemeMode,
 } from './types/schedule';
-import { formatSyncTime, getKyivNow, type KyivNow } from './utils/scheduleEngine';
+import {
+  formatSyncTime,
+  getKyivNow,
+  mergeStatsHistory,
+  recordTodayStats,
+  type KyivNow,
+} from './utils/scheduleEngine';
 
 const SCHEDULE_CACHE_KEY = 'venergo:schedule-cache';
+const STATS_HISTORY_STORAGE_KEY = 'venergo:stats-history';
 const THEME_STORAGE_KEY = 'venergo:theme';
 const AUTO_REFRESH_STORAGE_KEY = 'venergo:auto-refresh';
+
+function loadStatsHistory(initialSchedule: ScheduleData | null): StatsHistoryMap {
+  let map: StatsHistoryMap = {};
+  try {
+    const raw = localStorage.getItem(STATS_HISTORY_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as StatsHistoryMap;
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        map = parsed;
+      }
+    }
+  } catch {
+    map = {};
+  }
+  if (initialSchedule) {
+    map = recordTodayStats(map, initialSchedule);
+  }
+  return map;
+}
+
+function saveStatsHistory(history: StatsHistoryMap): void {
+  try {
+    localStorage.setItem(STATS_HISTORY_STORAGE_KEY, JSON.stringify(history));
+  } catch {
+    // ignore
+  }
+}
 
 function loadCachedSchedule(): ScheduleData | null {
   try {
@@ -62,13 +98,33 @@ function loadAutoRefreshConfig(): {
   }
 }
 
-export default function App() {
-  const isEmbed =
-    typeof window !== 'undefined' &&
-    new URLSearchParams(window.location.search).get('embed') === '1';
+function getInitialPage(): AppPage {
+  if (typeof window === 'undefined') return 'overview';
+  const param = new URLSearchParams(window.location.search).get('page');
+  if (param === 'schedule' || param === 'settings' || param === 'overview') {
+    return param;
+  }
+  return 'overview';
+}
 
-  const [activePage, setActivePage] = useState<AppPage>('overview');
+function getInitialEmbedWidget(): { isEmbed: boolean; preset: WidgetPreset } {
+  if (typeof window === 'undefined') return { isEmbed: false, preset: 'timeline' };
+  const params = new URLSearchParams(window.location.search);
+  const isEmbed = params.get('embed') === '1';
+  const preset: WidgetPreset = params.get('widget') === 'status' ? 'status' : 'timeline';
+  return { isEmbed, preset };
+}
+
+export default function App() {
+  const initialEmbed = getInitialEmbedWidget();
+  const [embedMode, setEmbedMode] = useState(initialEmbed.isEmbed);
+  const [widgetPreset, setWidgetPreset] = useState<WidgetPreset>(initialEmbed.preset);
+
+  const [activePage, setActivePage] = useState<AppPage>(getInitialPage);
   const [schedule, setSchedule] = useState<ScheduleData | null>(loadCachedSchedule);
+  const [statsHistory, setStatsHistory] = useState<StatsHistoryMap>(() =>
+    loadStatsHistory(loadCachedSchedule())
+  );
   const [kyivNow, setKyivNow] = useState<KyivNow>(() => getKyivNow());
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [errorState, setErrorState] = useState<{
@@ -91,6 +147,7 @@ export default function App() {
   });
   const toastTimerRef = useRef<number | null>(null);
   const isOnline = useOnlineStatus();
+  const pwaInstall = usePWAInstall();
 
   const {
     settings: notificationSettings,
@@ -181,6 +238,11 @@ export default function App() {
       const data = json as ScheduleData;
       const syncedIso = data.serverSyncedAt || data.fetchedAt || new Date().toISOString();
       setSchedule(data);
+      setStatsHistory((prev) => {
+        const next = recordTodayStats(prev, data);
+        saveStatsHistory(next);
+        return next;
+      });
       setLastUpdatedAt(syncedIso);
       setErrorState(null);
       setSecondsToAutoRefresh(autoRefreshMinutes * 60);
@@ -192,6 +254,18 @@ export default function App() {
       } catch {
         // ignore
       }
+      void fetch('/api/stats', { cache: 'no-store' })
+        .then((statsRes) => (statsRes.ok ? statsRes.json() : null))
+        .then((statsJson: { days?: StatsHistoryMap } | null) => {
+          if (statsJson?.days) {
+            setStatsHistory((prev) => {
+              const merged = mergeStatsHistory(prev, statsJson.days!);
+              saveStatsHistory(merged);
+              return merged;
+            });
+          }
+        })
+        .catch(() => {});
     } catch {
       setErrorState({
         code: 'network_error',
@@ -227,19 +301,52 @@ export default function App() {
     return () => window.clearInterval(timer);
   }, [autoRefreshEnabled, autoRefreshMinutes, fetchSchedule]);
 
-  if (isEmbed) {
+  const handleOpenWidget = useCallback((preset: WidgetPreset) => {
+    setWidgetPreset(preset);
+    setEmbedMode(true);
+    try {
+      const nextUrl = `/?embed=1&widget=${preset}`;
+      window.history.pushState({}, '', nextUrl);
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const handleExitEmbed = useCallback(() => {
+    setEmbedMode(false);
+    try {
+      window.history.pushState({}, '', '/');
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  useEffect(() => {
+    const onPopState = () => {
+      const state = getInitialEmbedWidget();
+      setEmbedMode(state.isEmbed);
+      setWidgetPreset(state.preset);
+      setActivePage(getInitialPage());
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  if (embedMode) {
     return (
       <EmbedWidgetView
         schedule={schedule}
         kyivNow={kyivNow}
         onRefresh={() => void fetchSchedule(true)}
         isRefreshing={isRefreshing}
+        preset={widgetPreset}
+        onExitEmbed={handleExitEmbed}
       />
     );
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#EFE6D8] text-[#3D281E] dark:bg-[#141416] dark:text-neutral-100 pb-16 md:pb-4 overflow-x-hidden">
+    <div className="min-h-screen flex flex-col bg-[#EFE6D8] text-[#3D281E] dark:bg-[#141416] dark:text-neutral-100 pb-12 md:pb-4 overflow-x-hidden">
       <TopNav
         activePage={activePage}
         onNavigate={setActivePage}
@@ -252,7 +359,7 @@ export default function App() {
           <div
             role="status"
             aria-live="polite"
-            className="w-full flex items-center justify-between gap-3 rounded-2xl bg-[#E5D9C6] shadow-xs dark:shadow-none dark:bg-[#1C1C1F] px-5 py-3.5 type-body text-[#3D281E] dark:text-neutral-100"
+            className="w-full flex items-center justify-between gap-3 rounded-2xl bg-[#E5D9C6] shadow-xs dark:shadow-none dark:bg-[#1C1C1F] px-4 py-3 type-body text-[#3D281E] dark:text-neutral-100"
           >
             <div className="flex items-center gap-3 min-w-0">
               <CheckCircle2 className="w-5 h-5 text-green-700 dark:text-green-400 shrink-0" aria-hidden="true" />
@@ -262,7 +369,7 @@ export default function App() {
               type="button"
               onClick={() => setRefreshToast(null)}
               aria-label="Закрыть"
-              className="p-1 rounded-md text-[#6E5444] hover:text-[#3D281E] dark:text-neutral-400 dark:hover:text-neutral-200 shrink-0"
+              className="p-1 rounded-lg text-[#6E5444] hover:text-[#3D281E] dark:text-neutral-400 dark:hover:text-neutral-200 shrink-0"
             >
               <X className="w-5 h-5" />
             </button>
@@ -272,7 +379,7 @@ export default function App() {
         {!isOnline && (
           <div
             role="status"
-            className="flex items-center gap-3 rounded-xl bg-amber-500/15 px-4 py-3 type-body text-amber-950 dark:text-amber-200"
+            className="flex items-center gap-3 rounded-2xl bg-amber-500/15 px-4 py-3 type-body text-amber-950 dark:text-amber-200"
           >
             <WifiOff className="w-5 h-5 shrink-0" aria-hidden="true" />
             <span>Офлайн-режим</span>
@@ -282,7 +389,7 @@ export default function App() {
         {errorState && (
           <div
             role="alert"
-            className="flex items-start justify-between gap-4 rounded-xl bg-red-500/30 dark:bg-red-500/25 px-4 py-3.5 type-body text-red-950 dark:text-red-200"
+            className="flex items-start justify-between gap-4 rounded-2xl bg-red-500/30 dark:bg-red-500/25 px-4 py-3 type-body text-red-950 dark:text-red-200"
           >
             <div className="flex items-start gap-3">
               <AlertCircle className="w-5 h-5 mt-0.5 shrink-0" aria-hidden="true" />
@@ -310,7 +417,7 @@ export default function App() {
             {alerts.map((alert) => (
               <div
                 key={alert.id}
-                className="flex items-start justify-between gap-4 rounded-xl bg-[#E5D9C6] shadow-xs dark:shadow-none dark:bg-[#1C1C1F] px-4 py-3.5"
+                className="flex items-start justify-between gap-4 rounded-2xl bg-[#E5D9C6] shadow-xs dark:shadow-none dark:bg-[#1C1C1F] px-4 py-3"
               >
                 <div className="flex items-start gap-3">
                   <Bell className="w-5 h-5 text-[#4A3225] dark:text-blue-400 mt-0.5 shrink-0" />
@@ -342,6 +449,7 @@ export default function App() {
         {activePage === 'overview' && (
           <OverviewPage
             schedule={schedule}
+            statsHistory={statsHistory}
             kyivNow={kyivNow}
             notificationSettings={notificationSettings}
             onOpenNotifications={() => setActivePage('settings')}
@@ -366,6 +474,10 @@ export default function App() {
             onToggleAutoRefresh={() => setAutoRefreshEnabled((p) => !p)}
             onChangeAutoRefreshMinutes={setAutoRefreshMinutes}
             lastUpdatedAt={lastUpdatedAt}
+            schedule={schedule}
+            kyivNow={kyivNow}
+            pwaInstall={pwaInstall}
+            onOpenWidget={handleOpenWidget}
           />
         )}
       </main>

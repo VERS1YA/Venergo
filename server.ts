@@ -39,9 +39,136 @@ interface ScheduleCache {
   cachedAtMs: number;
 }
 
+interface DailyStatRecord {
+  date: string;
+  powerOnMinutes: number;
+  outageMinutes: number;
+  intervalCount: number;
+  updatedAt: string;
+}
+
+type StatsHistoryMap = Record<string, DailyStatRecord>;
+
 let tokenCache: TokenCache | null = null;
 let scheduleCache: ScheduleCache | null = null;
 const SCHEDULE_CACHE_TTL_MS = 60_000;
+const STATS_FILE_PATH = path.resolve(__dirname, 'data', 'stats-history.json');
+const MAX_HISTORY_DAYS = 90;
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+function parseTimeMinutes(hhmm: string): number {
+  const [hStr, mStr] = hhmm.split(':');
+  const h = Number(hStr);
+  const m = Number(mStr);
+  if (!Number.isFinite(h) || !Number.isFinite(m)) return 0;
+  return Math.max(0, Math.min(1440, h * 60 + m));
+}
+
+function normalizeServerIntervals(intervals: [string, string][]): [number, number][] {
+  const sorted = intervals
+    .map(([s, e]) => [parseTimeMinutes(s), parseTimeMinutes(e)] as [number, number])
+    .filter(([s, e]) => e > s)
+    .sort((a, b) => a[0] - b[0]);
+
+  const merged: [number, number][] = [];
+  for (const [s, e] of sorted) {
+    if (merged.length === 0) {
+      merged.push([s, e]);
+      continue;
+    }
+    const prev = merged[merged.length - 1];
+    if (s <= prev[1]) {
+      if (e > prev[1]) prev[1] = e;
+    } else {
+      merged.push([s, e]);
+    }
+  }
+  return merged;
+}
+
+function loadServerStatsHistory(): StatsHistoryMap {
+  try {
+    if (!fs.existsSync(STATS_FILE_PATH)) return {};
+    const raw = fs.readFileSync(STATS_FILE_PATH, 'utf8');
+    const parsed = JSON.parse(raw) as unknown;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+    const clean: StatsHistoryMap = {};
+    for (const [key, val] of Object.entries(parsed as Record<string, unknown>)) {
+      if (!ISO_DATE_RE.test(key) || !val || typeof val !== 'object') continue;
+      const rec = val as Partial<DailyStatRecord>;
+      if (
+        typeof rec.outageMinutes === 'number' &&
+        typeof rec.powerOnMinutes === 'number' &&
+        rec.outageMinutes >= 0 &&
+        rec.outageMinutes <= 1440
+      ) {
+        clean[key] = {
+          date: key,
+          outageMinutes: Math.round(rec.outageMinutes),
+          powerOnMinutes: Math.max(0, 1440 - Math.round(rec.outageMinutes)),
+          intervalCount: typeof rec.intervalCount === 'number' ? rec.intervalCount : 0,
+          updatedAt: typeof rec.updatedAt === 'string' ? rec.updatedAt : new Date().toISOString(),
+        };
+      }
+    }
+    return clean;
+  } catch {
+    return {};
+  }
+}
+
+let statsHistory: StatsHistoryMap = loadServerStatsHistory();
+
+function saveServerStatsHistory(map: StatsHistoryMap): void {
+  try {
+    const keys = Object.keys(map)
+      .filter((k) => ISO_DATE_RE.test(k))
+      .sort()
+      .slice(-MAX_HISTORY_DAYS);
+    const pruned: StatsHistoryMap = {};
+    for (const key of keys) {
+      pruned[key] = map[key];
+    }
+    statsHistory = pruned;
+    fs.mkdirSync(path.dirname(STATS_FILE_PATH), { recursive: true });
+    fs.writeFileSync(STATS_FILE_PATH, JSON.stringify(pruned, null, 2), 'utf8');
+  } catch (err) {
+    console.warn('Could not persist stats history:', err);
+  }
+}
+
+function recordStatsFromPayload(payload: KolybudeSchedulePayload): void {
+  if (!payload.todayDate || !ISO_DATE_RE.test(payload.todayDate)) return;
+  const rawToday = Array.isArray(payload.schedules?.[TARGET_QUEUE]?.today)
+    ? payload.schedules[TARGET_QUEUE].today
+    : [];
+  const merged = normalizeServerIntervals(rawToday);
+  const outageMinutes = merged.reduce((sum, [s, e]) => sum + (e - s), 0);
+  const powerOnMinutes = Math.max(0, 1440 - outageMinutes);
+  const intervalCount = merged.length;
+  const updatedAt = new Date().toISOString();
+
+  const existing = statsHistory[payload.todayDate];
+  if (
+    existing &&
+    existing.outageMinutes === outageMinutes &&
+    existing.powerOnMinutes === powerOnMinutes &&
+    existing.intervalCount === intervalCount
+  ) {
+    return;
+  }
+
+  saveServerStatsHistory({
+    ...statsHistory,
+    [payload.todayDate]: {
+      date: payload.todayDate,
+      powerOnMinutes,
+      outageMinutes,
+      intervalCount,
+      updatedAt,
+    },
+  });
+}
 
 function getCredentials(): { clientId: string; clientSecret: string } | null {
   const clientId = process.env.KOLIBUDE_CLIENT_ID?.trim() || '';
@@ -134,6 +261,7 @@ async function fetchVinnytsiaSchedule(forceRefresh = false): Promise<KolybudeSch
     data,
     cachedAtMs: now,
   };
+  recordStatsFromPayload(data);
   return data;
 }
 
@@ -197,6 +325,144 @@ async function startServer() {
     }
   });
 
+  app.get('/api/stats', (_req: Request, res: Response) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      queue: TARGET_QUEUE,
+      days: statsHistory,
+    });
+  });
+
+  const getKyivMinutes = () => {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Europe/Kyiv',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    }).formatToParts(new Date());
+    const map: Record<string, string> = {};
+    for (const p of parts) map[p.type] = p.value;
+    const h = Number(map.hour === '24' ? '0' : map.hour);
+    const m = Number(map.minute);
+    return {
+      minutesOfDay: h * 60 + m,
+      hhmm: `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`,
+    };
+  };
+
+  const toMin = (hhmm: string) => {
+    const [h, m] = hhmm.split(':').map(Number);
+    return h * 60 + m;
+  };
+
+  app.get('/api/widget-data', async (req: Request, res: Response) => {
+    const force = req.query.force === '1' || req.query.force === 'true';
+    const creds = getCredentials();
+
+    if (!creds) {
+      res.status(503).json({
+        queue: TARGET_QUEUE,
+        statusText: 'API не настроен',
+        statusColor: 'Warning',
+        countdownTitle: 'Статус',
+        targetTimeLabel: 'Добавьте ключи API',
+        currentWindow: '—',
+        nextEventTitle: 'Очередь',
+        nextEventWindow: TARGET_QUEUE,
+        availabilityPercent: '—',
+        outagesSummary: 'Нет данных',
+        todayDate: '',
+        updatedAt: getKyivMinutes().hhmm,
+      });
+      return;
+    }
+
+    try {
+      const payload = await fetchVinnytsiaSchedule(force);
+      const queueSchedule = payload.schedules?.[TARGET_QUEUE] ?? { today: [], tomorrow: [] };
+      const todayList = Array.isArray(queueSchedule.today) ? queueSchedule.today : [];
+      const tomorrowList = Array.isArray(queueSchedule.tomorrow) ? queueSchedule.tomorrow : [];
+      const { minutesOfDay, hhmm } = getKyivMinutes();
+
+      let activeOutage: [string, string] | null = null;
+      let prevEnd = '00:00';
+      let nextTodayOutage: [string, string] | null = null;
+      let outageMinutes = 0;
+
+      for (const item of todayList) {
+        const s = toMin(item[0]);
+        const e = toMin(item[1]);
+        outageMinutes += Math.max(0, e - s);
+        if (minutesOfDay >= s && minutesOfDay < e) {
+          activeOutage = item;
+        } else if (e <= minutesOfDay) {
+          prevEnd = item[1];
+        } else if (s > minutesOfDay && !nextTodayOutage) {
+          nextTodayOutage = item;
+        }
+      }
+
+      const isPowerOn = !activeOutage;
+      const availabilityPercent = `${Math.round(((1440 - outageMinutes) / 1440) * 100)}%`;
+
+      let currentWindow = `${prevEnd} – 24:00`;
+      let targetTimeLabel = 'Без отключений';
+      let nextEventTitle = 'Следующее отключение';
+      let nextEventWindow = payload.published?.tomorrow ? 'Не запланировано' : 'Сегодня больше нет';
+
+      if (activeOutage) {
+        currentWindow = `${activeOutage[0]} – ${activeOutage[1]}`;
+        targetTimeLabel = `в ${activeOutage[1]}`;
+        nextEventTitle = 'Включение';
+        nextEventWindow = `в ${activeOutage[1]}`;
+      } else if (nextTodayOutage) {
+        currentWindow = `${prevEnd} – ${nextTodayOutage[0]}`;
+        targetTimeLabel = `в ${nextTodayOutage[0]}`;
+        nextEventWindow = `${nextTodayOutage[0]} – ${nextTodayOutage[1]}`;
+      } else if (tomorrowList.length > 0) {
+        const firstTom = tomorrowList[0];
+        targetTimeLabel = `завтра в ${firstTom[0]}`;
+        nextEventWindow = `Завтра ${firstTom[0]} – ${firstTom[1]}`;
+      }
+
+      const outagesSummary =
+        todayList.length > 0
+          ? todayList.map(([s, e]) => `${s} – ${e}`).join(', ')
+          : 'Без отключений';
+
+      res.setHeader('Cache-Control', 'no-store');
+      res.json({
+        queue: TARGET_QUEUE,
+        todayDate: payload.todayDate || '',
+        statusText: isPowerOn ? 'Есть электроэнергия' : 'Без электроэнергии',
+        statusColor: isPowerOn ? 'Good' : 'Attention',
+        countdownTitle: isPowerOn ? 'Отключение' : 'Включение',
+        targetTimeLabel,
+        currentWindow,
+        nextEventTitle,
+        nextEventWindow,
+        availabilityPercent,
+        outagesSummary,
+        updatedAt: hhmm,
+      });
+    } catch {
+      res.status(502).json({
+        queue: TARGET_QUEUE,
+        statusText: 'Ошибка обновления',
+        statusColor: 'Warning',
+        countdownTitle: 'Статус',
+        targetTimeLabel: 'Повторите позже',
+        currentWindow: '—',
+        nextEventTitle: 'Очередь',
+        nextEventWindow: TARGET_QUEUE,
+        availabilityPercent: '—',
+        outagesSummary: 'Нет соединения',
+        todayDate: '',
+        updatedAt: getKyivMinutes().hhmm,
+      });
+    }
+  });
+
   const httpServer = http.createServer(app);
 
   if (process.env.NODE_ENV !== 'production') {
@@ -226,6 +492,14 @@ async function startServer() {
 
   httpServer.listen(PORT, '0.0.0.0', () => {
     console.log(`Venergo server listening on http://0.0.0.0:${PORT}`);
+    if (getCredentials()) {
+      void fetchVinnytsiaSchedule(false).catch(() => {});
+      setInterval(() => {
+        if (getCredentials()) {
+          void fetchVinnytsiaSchedule(true).catch(() => {});
+        }
+      }, 30 * 60 * 1000);
+    }
   });
 }
 
