@@ -22,7 +22,7 @@ export const EmbedWidgetView: React.FC<EmbedWidgetViewProps> = ({
   onExitEmbed,
 }) => {
   return (
-    <div className="min-h-screen p-4 bg-[#EFE6D8] dark:bg-[#141416] flex flex-col items-center justify-center gap-3">
+    <div className="min-h-screen p-4 bg-canvas flex flex-col items-center justify-center gap-3">
       <div className="w-full max-w-md space-y-3">
         <WidgetCard
           preset={preset}
@@ -39,7 +39,7 @@ export const EmbedWidgetView: React.FC<EmbedWidgetViewProps> = ({
             <button
               type="button"
               onClick={onExitEmbed}
-              className="inline-flex items-center gap-1.5 min-h-[36px] px-3.5 py-1.5 type-caption rounded-lg bg-[#DCCEB8] text-[#5A4234] hover:bg-[#D2C2A8] dark:bg-[#1C1C1F] dark:text-neutral-300 dark:hover:bg-neutral-800 transition-colors"
+              className="inline-flex items-center gap-1.5 min-h-[36px] px-3.5 py-1.5 text-sm leading-none rounded-lg bg-canvas-control text-ink-secondary hover:bg-surface-hover hover:text-ink transition-colors"
             >
               <ArrowLeft className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>Открыть приложение</span>

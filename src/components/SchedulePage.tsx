@@ -116,18 +116,18 @@ export const SchedulePage: React.FC<SchedulePageProps> = ({ schedule, kyivNow })
   const renderHintPopover = () => (
     <div
       role="tooltip"
-      className="absolute left-0 top-full mt-2 z-30 w-max max-w-[calc(100vw-4rem)] rounded-xl bg-[#E5D9C6] dark:bg-[#141416] shadow-lg p-3 space-y-2 type-caption text-[#5A4234] dark:text-neutral-200"
+      className="absolute left-0 top-full mt-2 z-30 w-max max-w-[calc(100vw-4rem)] rounded-xl bg-surface border border-line shadow-lg p-3 space-y-2 text-xs leading-normal text-ink-secondary"
     >
       <div className="flex items-center gap-2">
-        <span className="w-2.5 h-2.5 rounded-full bg-green-500 shrink-0" aria-hidden="true" />
+        <span className="w-2.5 h-2.5 rounded-full bg-power-on shrink-0" aria-hidden="true" />
         <span>Есть</span>
       </div>
       <div className="flex items-center gap-2">
-        <span className="w-2.5 h-2.5 rounded-full bg-red-500 shrink-0" aria-hidden="true" />
+        <span className="w-2.5 h-2.5 rounded-full bg-power-off shrink-0" aria-hidden="true" />
         <span>Нет</span>
       </div>
       <div className="flex items-center gap-2">
-        <span className="w-2.5 h-2.5 rounded-full bg-orange-500 shrink-0" aria-hidden="true" />
+        <span className="w-2.5 h-2.5 rounded-full bg-power-possible shrink-0" aria-hidden="true" />
         <span>Возможно</span>
       </div>
     </div>
@@ -136,8 +136,8 @@ export const SchedulePage: React.FC<SchedulePageProps> = ({ schedule, kyivNow })
   if (!schedule) {
     return (
       <div className="space-y-4">
-        <div className="h-32 rounded-2xl bg-[#E5D9C6] dark:bg-[#1C1C1F] animate-pulse" />
-        <div className="h-40 rounded-2xl bg-[#E5D9C6] dark:bg-[#1C1C1F] animate-pulse" />
+        <div className="h-32 rounded-2xl bg-surface animate-pulse" />
+        <div className="h-40 rounded-2xl bg-surface animate-pulse" />
       </div>
     );
   }
@@ -147,51 +147,51 @@ export const SchedulePage: React.FC<SchedulePageProps> = ({ schedule, kyivNow })
       <div
         role="group"
         aria-label="Выбор дня"
-        className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[#DCCEB8] dark:bg-[#1C1C1F] w-full"
+        className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-canvas-control w-full"
       >
         <button
           type="button"
           onClick={() => handleSelectDay('today')}
-          className={`min-h-[36px] px-3 py-1.5 type-body rounded-lg transition-colors whitespace-nowrap text-center ${
+          className={`min-h-[36px] px-3 py-1.5 text-sm leading-none rounded-lg transition-colors whitespace-nowrap text-center ${
             selectedDay === 'today'
-              ? 'bg-[#E5D9C6] dark:bg-[#2A2A2E] text-[#3D281E] dark:text-white shadow-xs dark:shadow-none'
-              : 'text-[#6E5444] dark:text-neutral-400 hover:text-[#3D281E] dark:hover:text-white'
+              ? 'bg-surface-raised text-ink shadow-xs dark:shadow-none'
+              : 'text-ink-muted hover:text-ink'
           }`}
         >
-          Сегодня <span className="ml-1 type-caption opacity-75">{formatShortDate(schedule.todayDate)}</span>
+          Сегодня <span className="ml-1 text-xs leading-none text-ink-muted">{formatShortDate(schedule.todayDate)}</span>
         </button>
         <button
           type="button"
           onClick={() => handleSelectDay('tomorrow')}
-          className={`min-h-[36px] px-3 py-1.5 type-body rounded-lg transition-colors whitespace-nowrap text-center ${
+          className={`min-h-[36px] px-3 py-1.5 text-sm leading-none rounded-lg transition-colors whitespace-nowrap text-center ${
             selectedDay === 'tomorrow'
-              ? 'bg-[#E5D9C6] dark:bg-[#2A2A2E] text-[#3D281E] dark:text-white shadow-xs dark:shadow-none'
-              : 'text-[#6E5444] dark:text-neutral-400 hover:text-[#3D281E] dark:hover:text-white'
+              ? 'bg-surface-raised text-ink shadow-xs dark:shadow-none'
+              : 'text-ink-muted hover:text-ink'
           }`}
         >
-          Завтра <span className="ml-1 type-caption opacity-75">{formatShortDate(schedule.tomorrowDate)}</span>
+          Завтра <span className="ml-1 text-xs leading-none text-ink-muted">{formatShortDate(schedule.tomorrowDate)}</span>
         </button>
       </div>
 
       {!isPublished && selectedDay === 'tomorrow' ? (
-        <div className="rounded-2xl bg-[#E5D9C6] shadow-xs dark:shadow-none dark:bg-[#1C1C1F] p-4 sm:p-5 text-center space-y-2">
-          <Clock className="w-5 h-5 mx-auto text-amber-500 dark:text-amber-400" aria-hidden="true" />
-          <h2 className="font-display type-heading text-[#3D281E] dark:text-white">
+        <div className="rounded-2xl bg-surface shadow-xs dark:shadow-none p-4 sm:p-5 text-center space-y-2">
+          <Clock className="w-5 h-5 mx-auto text-power-warn" aria-hidden="true" />
+          <h2 className="text-base sm:text-lg leading-snug font-bold tracking-tight text-ink">
             График на завтра ещё не опубликован
           </h2>
         </div>
       ) : (
         <>
-          <section className="rounded-2xl bg-[#E5D9C6] shadow-xs dark:shadow-none dark:bg-[#1C1C1F] p-4 sm:p-5 space-y-3">
+          <section className="rounded-2xl bg-surface shadow-xs dark:shadow-none p-4 sm:p-5 space-y-3">
             <div className="flex items-center justify-between gap-3">
-              <div ref={scaleHintRef} className="relative flex items-center gap-2.5 sm:gap-3 min-w-0">
-                <div className="w-9 h-9 rounded-lg bg-[#DCCEB8] dark:bg-[#141416] text-[#5A4234] dark:text-neutral-200 flex items-center justify-center shrink-0">
+              <div ref={scaleHintRef} className="relative flex items-center gap-2 sm:gap-3 min-w-0">
+                <div className="w-9 h-9 rounded-lg bg-accent text-on-solid flex items-center justify-center shrink-0">
                   <BarChart3 className="w-5 h-5 shrink-0" aria-hidden="true" />
                 </div>
 
                 <div className="min-w-0">
-                  <div className="flex items-center gap-1">
-                    <h2 className="font-display type-heading text-[#3D281E] dark:text-white whitespace-nowrap">
+                  <div className="flex items-center gap-0.5 sm:gap-1">
+                    <h2 className="text-lg sm:text-xl leading-tight font-bold tracking-tight text-ink whitespace-nowrap">
                       Почасовая шкала
                     </h2>
                     <button
@@ -201,36 +201,32 @@ export const SchedulePage: React.FC<SchedulePageProps> = ({ schedule, kyivNow })
                       }
                       aria-label="Подсказка цветов"
                       aria-expanded={openHint === 'scale'}
-                      className="inline-flex items-center justify-center w-6 h-6 rounded-full text-[#6E5444] hover:text-[#3D281E] dark:text-neutral-400 dark:hover:text-neutral-200 transition-colors shrink-0"
+                      className="inline-flex items-center justify-center w-5 h-5 sm:w-6 sm:h-6 rounded-full text-ink-muted hover:text-ink transition-colors shrink-0"
                     >
                       <Info className="w-4 h-4 shrink-0" aria-hidden="true" />
                     </button>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5">
-                    <span className="type-caption text-[#6E5444] dark:text-neutral-400">
+                    <span className="text-xs leading-normal text-ink-muted">
                       Сейчас:
                     </span>
                     <span
                       className={`w-2.5 h-2.5 rounded-full shrink-0 ${
-                        nowInspection.isPowerOn ? 'bg-green-500' : 'bg-red-500'
+                        nowInspection.isPowerOn ? 'bg-power-on' : 'bg-power-off'
                       }`}
                       aria-hidden="true"
                     />
                     <span
-                      className={`font-mono type-body ${
-                        nowInspection.isPowerOn
-                          ? 'text-green-700 dark:text-green-400'
-                          : 'text-red-700 dark:text-red-400'
+                      className={`text-xs sm:text-sm leading-normal tabular-nums ${
+                        nowInspection.isPowerOn ? 'text-power-on' : 'text-power-off'
                       }`}
                     >
                       {nowInspection.currentWindowLabel}
                     </span>
                     <span
-                      className={`type-body ${
-                        nowInspection.isPowerOn
-                          ? 'text-green-700 dark:text-green-400'
-                          : 'text-red-700 dark:text-red-400'
+                      className={`text-xs sm:text-sm leading-normal ${
+                        nowInspection.isPowerOn ? 'text-power-on' : 'text-power-off'
                       }`}
                     >
                       {nowInspection.isPowerOn ? 'Есть' : 'Нет'}
@@ -249,17 +245,17 @@ export const SchedulePage: React.FC<SchedulePageProps> = ({ schedule, kyivNow })
             />
 
             {selectedScaleBlock && (
-              <div className="w-full bg-[#DCCEB8] dark:bg-[#141416] px-3.5 py-2.5 rounded-xl space-y-1.5">
+              <div className="w-full bg-surface-well px-3.5 py-2.5 rounded-xl space-y-1.5">
                 {selectedScaleBlock.status === 'partial' ? (
                   selectedScaleBlock.segments.map((seg, idx) => (
                     <div
                       key={`${seg.start}-${seg.end}-${idx}`}
-                      className="flex items-center justify-between gap-3 type-body font-mono text-[#3D281E] dark:text-neutral-200"
+                      className="flex items-center justify-between gap-3 text-sm leading-snug tabular-nums text-ink"
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
                         <span
                           className={`w-2.5 h-2.5 rounded-full shrink-0 ${
-                            seg.isPowerOn ? 'bg-green-500' : 'bg-red-500'
+                            seg.isPowerOn ? 'bg-power-on' : 'bg-power-off'
                           }`}
                           aria-hidden="true"
                         />
@@ -270,25 +266,23 @@ export const SchedulePage: React.FC<SchedulePageProps> = ({ schedule, kyivNow })
                       <div className="flex items-center gap-2 shrink-0">
                         <span
                           className={
-                            seg.isPowerOn
-                              ? 'text-green-700 dark:text-green-400'
-                              : 'text-red-700 dark:text-red-400'
+                            seg.isPowerOn ? 'text-power-on' : 'text-power-off'
                           }
                         >
                           {seg.isPowerOn ? 'Есть' : 'Нет'}
                         </span>
-                        <span className="type-caption text-[#6E5444] dark:text-neutral-400">
+                        <span className="text-xs leading-snug text-ink-muted">
                           {seg.durationMinutes} мин
                         </span>
                       </div>
                     </div>
                   ))
                 ) : (
-                  <div className="flex items-center justify-between gap-3 type-body font-mono text-[#3D281E] dark:text-neutral-200">
+                  <div className="flex items-center justify-between gap-3 text-sm leading-snug tabular-nums text-ink">
                     <div className="flex items-center gap-2.5 min-w-0">
                       <span
                         className={`w-2.5 h-2.5 rounded-full shrink-0 ${
-                          selectedScaleBlock.status === 'off' ? 'bg-red-500' : 'bg-green-500'
+                          selectedScaleBlock.status === 'off' ? 'bg-power-off' : 'bg-power-on'
                         }`}
                         aria-hidden="true"
                       />
@@ -297,8 +291,8 @@ export const SchedulePage: React.FC<SchedulePageProps> = ({ schedule, kyivNow })
                     <span
                       className={`shrink-0 ${
                         selectedScaleBlock.status === 'off'
-                          ? 'text-red-700 dark:text-red-400'
-                          : 'text-green-700 dark:text-green-400'
+                          ? 'text-power-off'
+                          : 'text-power-on'
                       }`}
                     >
                       {selectedScaleBlock.status === 'off' ? 'Нет' : 'Есть'}
@@ -309,59 +303,27 @@ export const SchedulePage: React.FC<SchedulePageProps> = ({ schedule, kyivNow })
             )}
           </section>
 
-          <section className="rounded-2xl bg-[#E5D9C6] shadow-xs dark:shadow-none dark:bg-[#1C1C1F] p-4 sm:p-5 space-y-3">
+          <section className="rounded-2xl bg-surface shadow-xs dark:shadow-none p-4 sm:p-5 space-y-3">
             <div className="flex items-center justify-between gap-3">
-              <div ref={blocksHintRef} className="relative flex items-center gap-2.5 sm:gap-3 min-w-0">
-                <div className="w-9 h-9 rounded-lg bg-[#DCCEB8] dark:bg-[#141416] text-[#5A4234] dark:text-neutral-200 flex items-center justify-center shrink-0">
+              <div ref={blocksHintRef} className="relative flex items-center gap-2 sm:gap-3 min-w-0">
+                <div className="w-9 h-9 rounded-lg bg-accent text-on-solid flex items-center justify-center shrink-0">
                   <LayoutGrid className="w-5 h-5 shrink-0" aria-hidden="true" />
                 </div>
-                <div className="min-w-0">
-                  <div className="flex items-center gap-1">
-                    <h2 className="font-display type-heading text-[#3D281E] dark:text-white whitespace-nowrap">
-                      Почасовые блоки
-                    </h2>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setOpenHint((prev) => (prev === 'blocks' ? null : 'blocks'))
-                      }
-                      aria-label="Подсказка цветов"
-                      aria-expanded={openHint === 'blocks'}
-                      className="inline-flex items-center justify-center w-6 h-6 rounded-full text-[#6E5444] hover:text-[#3D281E] dark:text-neutral-400 dark:hover:text-neutral-200 transition-colors shrink-0"
-                    >
-                      <Info className="w-4 h-4 shrink-0" aria-hidden="true" />
-                    </button>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5">
-                    <span className="type-caption text-[#6E5444] dark:text-neutral-400">
-                      Сейчас:
-                    </span>
-                    <span
-                      className={`w-2.5 h-2.5 rounded-full shrink-0 ${
-                        nowInspection.isPowerOn ? 'bg-green-500' : 'bg-red-500'
-                      }`}
-                      aria-hidden="true"
-                    />
-                    <span
-                      className={`font-mono type-body ${
-                        nowInspection.isPowerOn
-                          ? 'text-green-700 dark:text-green-400'
-                          : 'text-red-700 dark:text-red-400'
-                      }`}
-                    >
-                      {nowInspection.currentWindowLabel}
-                    </span>
-                    <span
-                      className={`type-body ${
-                        nowInspection.isPowerOn
-                          ? 'text-green-700 dark:text-green-400'
-                          : 'text-red-700 dark:text-red-400'
-                      }`}
-                    >
-                      {nowInspection.isPowerOn ? 'Есть' : 'Нет'}
-                    </span>
-                  </div>
+                <div className="flex items-center gap-0.5 sm:gap-1 min-w-0">
+                  <h2 className="text-lg sm:text-xl leading-tight font-bold tracking-tight text-ink whitespace-nowrap">
+                    Почасовые блоки
+                  </h2>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setOpenHint((prev) => (prev === 'blocks' ? null : 'blocks'))
+                    }
+                    aria-label="Подсказка цветов"
+                    aria-expanded={openHint === 'blocks'}
+                    className="inline-flex items-center justify-center w-5 h-5 sm:w-6 sm:h-6 rounded-full text-ink-muted hover:text-ink transition-colors shrink-0"
+                  >
+                    <Info className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  </button>
                 </div>
                 {openHint === 'blocks' && renderHintPopover()}
               </div>
@@ -371,35 +333,44 @@ export const SchedulePage: React.FC<SchedulePageProps> = ({ schedule, kyivNow })
               {hourlyBlocks.map((block) => {
                 const isNowHour =
                   selectedDay === 'today' && kyivNow.hours === block.hour;
+                const isSelected = selectedScaleHour === block.hour;
 
                 const surfaceClasses =
                   block.status === 'off'
-                    ? 'bg-red-500/30 dark:bg-red-500/25'
+                    ? 'bg-power-off'
                     : block.status === 'partial'
                     ? block.firstHalfOffMinutes >= block.secondHalfOffMinutes
-                      ? 'bg-gradient-to-br from-red-500/30 from-50% to-green-500/30 to-50% dark:from-red-500/25 dark:to-green-500/25'
-                      : 'bg-gradient-to-br from-green-500/30 from-50% to-red-500/30 to-50% dark:from-green-500/25 dark:to-red-500/25'
-                    : 'bg-green-500/30 dark:bg-green-500/25';
+                      ? 'bg-gradient-to-br from-power-off from-50% to-power-on to-50%'
+                      : 'bg-gradient-to-br from-power-on from-50% to-power-off to-50%'
+                    : 'bg-power-on';
 
                 return (
-                  <div
+                  <button
                     key={block.hour}
+                    type="button"
+                    onClick={() => handleSelectScaleHour(block.hour)}
                     title={block.rangeLabel}
-                    className={`relative rounded-lg px-1 pt-3 pb-2 text-center select-none ${surfaceClasses}`}
+                    aria-label={block.rangeLabel}
+                    aria-pressed={isSelected}
+                    className={`relative rounded-lg px-1 pt-3 pb-2 text-center select-none cursor-pointer transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${surfaceClasses} ${
+                      isSelected
+                        ? 'scale-[1.08] z-20 shadow-md'
+                        : 'hover:scale-[1.03] hover:z-10'
+                    }`}
                   >
                     {isNowHour && (
                       <svg
                         aria-hidden="true"
                         viewBox="0 0 10 6"
-                        className="absolute top-1 left-1/2 -translate-x-1/2 w-2 h-1.5 fill-current text-white pointer-events-none drop-shadow-[0_1px_1px_rgba(0,0,0,0.4)] dark:drop-shadow-xs"
+                        className="absolute top-1 left-1/2 -translate-x-1/2 w-2 h-1.5 fill-current text-on-solid pointer-events-none"
                       >
                         <path d="M5 6L0 0h10L5 6z" />
                       </svg>
                     )}
-                    <div className="font-mono type-body font-bold text-[#5A4234] dark:text-neutral-200 leading-none">
+                    <div className="text-xs sm:text-sm leading-tight tabular-nums text-on-solid">
                       {String(block.hour).padStart(2, '0')}:00
                     </div>
-                  </div>
+                  </button>
                 );
               })}
             </div>

@@ -69,13 +69,13 @@ const ToggleSwitch: React.FC<ToggleSwitchProps> = ({
     aria-label={label}
     disabled={disabled}
     onClick={onToggle}
-    className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4A3225] dark:focus-visible:ring-blue-500 disabled:opacity-40 cursor-pointer ${
-      checked ? 'bg-[#4A3225] dark:bg-blue-600' : 'bg-[#C8B79D] dark:bg-neutral-700'
+    className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-40 cursor-pointer ${
+      checked ? 'bg-accent' : 'bg-switch-off'
     }`}
   >
     <span
-      className={`inline-block h-4 w-4 transform rounded-full bg-[#EFE6D8] dark:bg-white shadow-xs transition-transform ${
-        checked ? 'translate-x-6' : 'translate-x-1'
+      className={`inline-block h-4 w-4 transform rounded-full shadow-xs transition-transform ${
+        checked ? 'translate-x-6 bg-on-solid' : 'translate-x-1 bg-white'
       }`}
     />
   </button>
@@ -158,18 +158,18 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
 
   return (
     <div className="space-y-3">
-      <h1 className="font-display type-heading tracking-tight text-[#3D281E] dark:text-white">
+      <h1 className="text-xl sm:text-2xl leading-tight font-bold tracking-tight text-ink text-center">
         Настройки
       </h1>
 
       {/* Блок 1: Уведомления */}
-      <section className="rounded-2xl bg-[#E5D9C6] shadow-xs dark:shadow-none dark:bg-[#1C1C1F] p-4 sm:p-5 space-y-3">
+      <section className="rounded-2xl bg-surface shadow-xs dark:shadow-none p-4 sm:p-5 space-y-3">
         <div className="flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-lg bg-[#DCCEB8] dark:bg-[#141416] text-[#4A3225] dark:text-blue-400 flex items-center justify-center shrink-0">
+            <div className="w-9 h-9 rounded-lg bg-accent text-on-solid flex items-center justify-center shrink-0">
               <Bell className="w-5 h-5 shrink-0" aria-hidden="true" />
             </div>
-            <h2 className="font-display type-heading text-[#3D281E] dark:text-white">
+            <h2 className="text-lg sm:text-xl leading-tight font-bold tracking-tight text-ink">
               Уведомления
             </h2>
           </div>
@@ -189,9 +189,9 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           }`}
         >
           {/* Предварительные уведомления + панель 5/15/30 мин */}
-          <div className="rounded-xl bg-[#DCCEB8] dark:bg-[#141416] p-3.5 space-y-2.5">
+          <div className="rounded-xl bg-surface-well p-3.5 space-y-2.5">
             <div className="flex items-center justify-between gap-4">
-              <span className="type-body text-[#3D281E] dark:text-white">
+              <span className="text-sm leading-snug text-ink">
                 Предварительные уведомления
               </span>
               <ToggleSwitch
@@ -216,10 +216,10 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                       type="button"
                       disabled={!notificationSettings.enabled}
                       onClick={() => onUpdateNotifications({ leadMinutes: mins })}
-                      className={`min-h-[36px] px-2.5 sm:px-3.5 py-1.5 type-body font-mono rounded-lg transition-colors whitespace-nowrap text-center ${
+                      className={`min-h-[36px] px-2.5 sm:px-3.5 py-1.5 text-xs sm:text-sm leading-none tabular-nums rounded-lg transition-colors whitespace-nowrap text-center ${
                         active
-                          ? 'bg-[#4A3225] text-[#E5D9C6] dark:bg-blue-600 dark:text-white'
-                          : 'bg-[#E5D9C6] dark:bg-[#1C1C1F] text-[#5A4234] dark:text-neutral-300 hover:bg-[#D2C2A8] dark:hover:bg-neutral-800'
+                          ? 'bg-accent text-on-solid'
+                          : 'bg-surface text-ink-secondary hover:bg-surface-hover hover:text-ink'
                       }`}
                     >
                       {mins} мин
@@ -231,8 +231,8 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           </div>
 
           {/* Уведомление об изменении в графике */}
-          <div className="rounded-xl bg-[#DCCEB8] dark:bg-[#141416] p-3.5 flex items-center justify-between gap-4">
-            <span className="type-body text-[#3D281E] dark:text-white min-w-0 leading-snug">
+          <div className="rounded-xl bg-surface-well p-3.5 flex items-center justify-between gap-4">
+            <span className="text-sm leading-snug text-ink min-w-0">
               Уведомление об изменении в графике
             </span>
             <ToggleSwitch
@@ -248,8 +248,8 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           </div>
 
           {/* Уведомление о публикации графика на завтра */}
-          <div className="rounded-xl bg-[#DCCEB8] dark:bg-[#141416] p-3.5 flex items-center justify-between gap-4">
-            <span className="type-body text-[#3D281E] dark:text-white min-w-0 leading-snug">
+          <div className="rounded-xl bg-surface-well p-3.5 flex items-center justify-between gap-4">
+            <span className="text-sm leading-snug text-ink min-w-0">
               Уведомление о публикации графика на завтра
             </span>
             <ToggleSwitch
@@ -265,18 +265,16 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           </div>
 
           {/* Статус разрешения браузера и тест */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl bg-[#DCCEB8] dark:bg-[#141416] p-3.5">
-            <div className="flex items-center gap-2.5 type-body">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl bg-surface-well p-3.5">
+            <div className="flex items-center gap-2.5 text-sm leading-snug">
               <CheckCircle2
                 className={`w-5 h-5 shrink-0 ${
-                  permission === 'granted'
-                    ? 'text-green-700 dark:text-green-400'
-                    : 'text-amber-600 dark:text-amber-400'
+                  permission === 'granted' ? 'text-power-on' : 'text-power-warn'
                 }`}
                 aria-hidden="true"
               />
-              <span className="text-[#5A4234] dark:text-neutral-300">
-                Браузер: <span className="text-[#3D281E] dark:text-white">{permissionText}</span>
+              <span className="text-ink-secondary">
+                Браузер: <span className="text-ink">{permissionText}</span>
               </span>
             </div>
 
@@ -285,7 +283,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                 <button
                   type="button"
                   onClick={() => void onRequestPermission()}
-                  className="min-h-[36px] px-3.5 py-1.5 type-body rounded-lg bg-[#E5D9C6] dark:bg-[#1C1C1F] text-[#3D281E] dark:text-neutral-100 hover:bg-[#D2C2A8] dark:hover:bg-neutral-800 transition-colors whitespace-nowrap"
+                  className="min-h-[36px] px-3.5 py-1.5 text-sm leading-none rounded-lg bg-surface text-ink hover:bg-surface-hover transition-colors whitespace-nowrap"
                 >
                   Разрешить
                 </button>
@@ -293,7 +291,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
               <button
                 type="button"
                 onClick={() => void onSendTestNotification()}
-                className="inline-flex items-center gap-1.5 min-h-[36px] px-3.5 py-1.5 type-body rounded-lg bg-[#4A3225] text-[#E5D9C6] hover:bg-[#5B3F2F] dark:bg-blue-600 dark:text-white dark:hover:bg-blue-500 transition-colors whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 min-h-[36px] px-3.5 py-1.5 text-sm leading-none rounded-lg bg-accent text-on-solid hover:bg-accent-hover transition-colors whitespace-nowrap"
               >
                 <BellRing className="w-5 h-5 shrink-0" aria-hidden="true" />
                 <span>Тест</span>
@@ -304,13 +302,13 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
       </section>
 
       {/* Блок 2: Автообновление */}
-      <section className="rounded-2xl bg-[#E5D9C6] shadow-xs dark:shadow-none dark:bg-[#1C1C1F] p-4 sm:p-5 space-y-3">
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-9 h-9 rounded-lg bg-[#DCCEB8] dark:bg-[#141416] text-[#4A3225] dark:text-blue-400 flex items-center justify-center shrink-0">
+      <section className="rounded-2xl bg-surface shadow-xs dark:shadow-none p-4 sm:p-5 space-y-3">
+        <div className="flex items-center justify-between gap-1.5 sm:gap-3">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+            <div className="w-9 h-9 rounded-lg bg-accent text-on-solid flex items-center justify-center shrink-0">
               <RefreshCw className="w-5 h-5 shrink-0" aria-hidden="true" />
             </div>
-            <h2 className="font-display type-heading text-[#3D281E] dark:text-white truncate">
+            <h2 className="text-lg sm:text-xl leading-tight font-bold tracking-tight text-ink truncate">
               Автообновление
             </h2>
           </div>
@@ -323,8 +321,8 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
         </div>
 
         {autoRefreshEnabled && (
-          <div className="rounded-xl bg-[#DCCEB8] dark:bg-[#141416] p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <p className="type-body text-[#3D281E] dark:text-white">
+          <div className="rounded-xl bg-surface-well p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <p className="text-sm leading-snug text-ink">
               Интервал автообновления
             </p>
             <div className="grid grid-cols-3 sm:inline-grid gap-2 w-full sm:w-auto shrink-0">
@@ -335,10 +333,10 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                     key={mins}
                     type="button"
                     onClick={() => onChangeAutoRefreshMinutes(mins)}
-                    className={`min-h-[36px] px-2.5 sm:px-3.5 py-1.5 type-body font-mono rounded-lg transition-colors whitespace-nowrap text-center ${
+                    className={`min-h-[36px] px-2.5 sm:px-3.5 py-1.5 text-xs sm:text-sm leading-none tabular-nums rounded-lg transition-colors whitespace-nowrap text-center ${
                       active
-                        ? 'bg-[#4A3225] text-[#E5D9C6] dark:bg-blue-600 dark:text-white'
-                        : 'bg-[#E5D9C6] dark:bg-[#1C1C1F] text-[#5A4234] dark:text-neutral-300 hover:bg-[#D2C2A8] dark:hover:bg-neutral-800'
+                        ? 'bg-accent text-on-solid'
+                        : 'bg-surface text-ink-secondary hover:bg-surface-hover hover:text-ink'
                     }`}
                   >
                     {mins} мин
@@ -349,26 +347,26 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           </div>
         )}
 
-        <div className="flex flex-wrap items-center justify-between gap-2 type-caption text-[#6E5444] dark:text-neutral-400">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs leading-normal text-ink-muted">
           <span>Последнее обновление</span>
-          <span className="font-mono text-[#3D281E] dark:text-neutral-200">
+          <span className="text-ink tabular-nums">
             {lastUpdatedAt ? formatSyncDateTime(lastUpdatedAt) : '—'}
           </span>
         </div>
       </section>
 
       {/* Блок 3: Тема */}
-      <section className="rounded-2xl bg-[#E5D9C6] shadow-xs dark:shadow-none dark:bg-[#1C1C1F] p-4 sm:p-5 space-y-3">
+      <section className="rounded-2xl bg-surface shadow-xs dark:shadow-none p-4 sm:p-5 space-y-3">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-lg bg-[#DCCEB8] dark:bg-[#141416] flex items-center justify-center shrink-0">
+            <div className="w-9 h-9 rounded-lg bg-accent text-on-solid flex items-center justify-center shrink-0">
               {isDarkPreview ? (
-                <Moon className="w-5 h-5 text-blue-400 shrink-0" aria-hidden="true" />
+                <Moon className="w-5 h-5 shrink-0" aria-hidden="true" />
               ) : (
-                <Sun className="w-5 h-5 text-amber-500 shrink-0" aria-hidden="true" />
+                <Sun className="w-5 h-5 shrink-0" aria-hidden="true" />
               )}
             </div>
-            <h2 className="font-display type-heading text-[#3D281E] dark:text-white">
+            <h2 className="text-lg sm:text-xl leading-tight font-bold tracking-tight text-ink">
               Тема
             </h2>
           </div>
@@ -376,7 +374,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           <div
             role="group"
             aria-label="Выбор темы"
-            className={`grid grid-cols-3 sm:flex sm:flex-nowrap items-center gap-1 p-1 rounded-xl bg-[#DCCEB8] dark:bg-[#141416] w-full sm:w-auto transition-opacity ${
+            className={`grid grid-cols-3 sm:flex sm:flex-nowrap items-center gap-1 p-1 rounded-xl bg-surface-well w-full sm:w-auto transition-opacity ${
               isSmart ? 'opacity-60 hover:opacity-100' : 'opacity-100'
             }`}
           >
@@ -391,10 +389,10 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                 key={item.id}
                 type="button"
                 onClick={() => onChangeTheme(item.id)}
-                className={`min-h-[36px] px-2 sm:px-3.5 py-1.5 type-body rounded-lg transition-colors whitespace-nowrap text-center ${
+                className={`min-h-[36px] px-2 sm:px-3.5 py-1.5 text-xs sm:text-sm leading-none rounded-lg transition-colors whitespace-nowrap text-center ${
                   theme === item.id
-                    ? 'bg-[#E5D9C6] dark:bg-[#1C1C1F] text-[#3D281E] dark:text-white shadow-xs dark:shadow-none'
-                    : 'text-[#6E5444] dark:text-neutral-400 hover:text-[#3D281E] dark:hover:text-white'
+                    ? 'bg-surface text-ink shadow-xs dark:shadow-none'
+                    : 'text-ink-muted hover:text-ink'
                 }`}
               >
                 {item.label}
@@ -403,9 +401,9 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           </div>
         </div>
 
-        <div className="rounded-xl bg-[#DCCEB8] dark:bg-[#141416] p-3.5 flex items-center justify-between gap-4">
+        <div className="rounded-xl bg-surface-well p-3.5 flex items-center justify-between gap-4">
           <div ref={smartHintRef} className="relative flex items-center gap-1.5 min-w-0">
-            <span className="type-body text-[#3D281E] dark:text-white leading-snug">
+            <span className="text-sm leading-snug text-ink">
               Умная тема
             </span>
 
@@ -414,7 +412,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
               onClick={() => setSmartHintOpen((prev) => !prev)}
               aria-label="Описание умной темы"
               aria-expanded={smartHintOpen}
-              className="inline-flex items-center justify-center w-7 h-7 rounded-full text-[#6E5444] hover:text-[#3D281E] dark:text-neutral-400 dark:hover:text-neutral-200 transition-colors shrink-0"
+              className="inline-flex items-center justify-center w-7 h-7 rounded-full text-ink-muted hover:text-ink transition-colors shrink-0"
             >
               <Info className="w-4 h-4 shrink-0" aria-hidden="true" />
             </button>
@@ -422,7 +420,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
             {smartHintOpen && (
               <div
                 role="tooltip"
-                className="absolute left-0 top-full mt-2 z-30 w-max max-w-[calc(100vw-6.5rem)] rounded-xl bg-[#E5D9C6] dark:bg-[#141416] shadow-lg p-3 space-y-1 type-caption leading-relaxed text-[#5A4234] dark:text-neutral-200"
+                className="absolute left-0 top-full mt-2 z-30 w-max max-w-[calc(100vw-6.5rem)] rounded-xl bg-surface border border-line shadow-lg p-3 space-y-1.5 text-xs leading-normal tabular-nums text-ink-secondary"
               >
                 <div>Светлая: 08:00 - 17:59</div>
                 <div>Тёмная: 18:00 - 7:59</div>
@@ -439,19 +437,19 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
       </section>
 
       {/* Блок 4: Виджеты */}
-      <section className="rounded-2xl bg-[#E5D9C6] shadow-xs dark:shadow-none dark:bg-[#1C1C1F] p-4 sm:p-5 space-y-3">
+      <section className="rounded-2xl bg-surface shadow-xs dark:shadow-none p-4 sm:p-5 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-lg bg-[#DCCEB8] dark:bg-[#141416] text-[#4A3225] dark:text-blue-400 flex items-center justify-center shrink-0">
+            <div className="w-9 h-9 rounded-lg bg-accent text-on-solid flex items-center justify-center shrink-0">
               <LayoutGrid className="w-5 h-5 shrink-0" aria-hidden="true" />
             </div>
-            <h2 className="font-display type-heading text-[#3D281E] dark:text-white">
+            <h2 className="text-lg sm:text-xl leading-tight font-bold tracking-tight text-ink">
               Виджеты
             </h2>
           </div>
 
           {pwaInstall.isInstalled ? (
-            <span className="inline-flex items-center gap-1.5 type-caption text-green-700 dark:text-green-400">
+            <span className="inline-flex items-center gap-1.5 text-xs leading-normal text-power-on">
               <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>PWA установлено</span>
             </span>
@@ -459,7 +457,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
             <button
               type="button"
               onClick={() => void pwaInstall.install()}
-              className="inline-flex items-center gap-1.5 min-h-[36px] px-3.5 py-1.5 type-body rounded-lg bg-[#4A3225] text-[#E5D9C6] hover:bg-[#5B3F2F] dark:bg-blue-600 dark:text-white dark:hover:bg-blue-500 transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 min-h-[36px] px-3.5 py-1.5 text-sm leading-none rounded-lg bg-accent text-on-solid hover:bg-accent-hover transition-colors whitespace-nowrap"
             >
               <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>Установить PWA</span>
@@ -468,7 +466,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
             <button
               type="button"
               onClick={() => setShowIOSGuide((prev) => !prev)}
-              className="inline-flex items-center gap-1.5 min-h-[36px] px-3.5 py-1.5 type-body rounded-lg bg-[#DCCEB8] text-[#3D281E] hover:bg-[#D2C2A8] dark:bg-[#141416] dark:text-neutral-100 dark:hover:bg-neutral-800 transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 min-h-[36px] px-3.5 py-1.5 text-sm leading-none rounded-lg bg-surface-well text-ink hover:bg-surface-hover transition-colors whitespace-nowrap"
             >
               <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>Установить PWA</span>
@@ -477,7 +475,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
         </div>
 
         {showIOSGuide && !pwaInstall.isInstalled && (
-          <div className="rounded-xl bg-[#DCCEB8] dark:bg-[#141416] p-3.5 type-caption text-[#5A4234] dark:text-neutral-300 space-y-1">
+          <div className="rounded-xl bg-surface-well p-3.5 text-xs leading-normal text-ink-secondary space-y-1.5">
             <div>1. Нажмите кнопку «Поделиться» в панели Safari.</div>
             <div>2. Выберите «На экран Домой» и подтвердите добавление.</div>
           </div>
@@ -486,7 +484,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
         <div
           role="group"
           aria-label="Выбор вида виджета"
-          className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[#DCCEB8] dark:bg-[#141416] w-full"
+          className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-surface-well w-full"
         >
           {(
             [
@@ -498,10 +496,10 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
               key={item.id}
               type="button"
               onClick={() => setSelectedWidget(item.id)}
-              className={`min-h-[36px] px-3 py-1.5 type-body rounded-lg transition-colors whitespace-nowrap text-center ${
+              className={`min-h-[36px] px-1.5 sm:px-3 py-1.5 text-xs sm:text-sm leading-none rounded-lg transition-colors whitespace-nowrap text-center ${
                 selectedWidget === item.id
-                  ? 'bg-[#E5D9C6] dark:bg-[#1C1C1F] text-[#3D281E] dark:text-white shadow-xs dark:shadow-none'
-                  : 'text-[#6E5444] dark:text-neutral-400 hover:text-[#3D281E] dark:hover:text-white'
+                  ? 'bg-surface text-ink shadow-xs dark:shadow-none'
+                  : 'text-ink-muted hover:text-ink'
               }`}
             >
               {item.label}
@@ -519,7 +517,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           <button
             type="button"
             onClick={() => onOpenWidget(selectedWidget)}
-            className="inline-flex items-center justify-center gap-1.5 min-h-[36px] px-3 py-1.5 type-body rounded-lg bg-[#4A3225] text-[#E5D9C6] hover:bg-[#5B3F2F] dark:bg-blue-600 dark:text-white dark:hover:bg-blue-500 transition-colors whitespace-nowrap"
+            className="inline-flex items-center justify-center gap-1.5 min-h-[36px] px-3 py-1.5 text-sm leading-none rounded-lg bg-accent text-on-solid hover:bg-accent-hover transition-colors whitespace-nowrap"
           >
             <ExternalLink className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>Открыть</span>
@@ -534,11 +532,11 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                 window.setTimeout(() => setCopiedWidgetUrl(false), 2000);
               });
             }}
-            className="inline-flex items-center justify-center gap-1.5 min-h-[36px] px-3 py-1.5 type-body rounded-lg bg-[#DCCEB8] text-[#3D281E] hover:bg-[#D2C2A8] dark:bg-[#141416] dark:text-neutral-100 dark:hover:bg-neutral-800 transition-colors whitespace-nowrap"
+            className="inline-flex items-center justify-center gap-1.5 min-h-[36px] px-3 py-1.5 text-sm leading-none rounded-lg bg-surface-well text-ink hover:bg-surface-hover transition-colors whitespace-nowrap"
           >
             {copiedWidgetUrl ? (
               <>
-                <Check className="w-4 h-4 text-green-700 dark:text-green-400 shrink-0" aria-hidden="true" />
+                <Check className="w-4 h-4 text-power-on shrink-0" aria-hidden="true" />
                 <span>Скопировано</span>
               </>
             ) : (

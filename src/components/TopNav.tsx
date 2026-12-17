@@ -9,7 +9,12 @@ interface TopNavProps {
   isRefreshing: boolean;
 }
 
-const NAV_ITEMS: { id: AppPage; label: string; mobileLabel: string; icon: React.FC<{ className?: string }> }[] = [
+const NAV_ITEMS: {
+  id: AppPage;
+  label: string;
+  mobileLabel: string;
+  icon: React.FC<{ className?: string; strokeWidth?: number }>;
+}[] = [
   { id: 'overview', label: 'Обзор', mobileLabel: 'Обзор', icon: Zap },
   { id: 'schedule', label: 'График 6.1', mobileLabel: 'График', icon: CalendarClock },
 ];
@@ -24,12 +29,12 @@ export const TopNav: React.FC<TopNavProps> = ({
 
   return (
     <>
-      <header className="sticky top-0 z-30 bg-[#EFE6D8]/90 dark:bg-[#141416]/90 backdrop-blur-md">
-        <div className="relative max-w-5xl mx-auto px-3 sm:px-5 h-11 flex items-center justify-between gap-4">
+      <header className="sticky top-0 z-30 bg-canvas/90 backdrop-blur-md">
+        <div className="relative max-w-5xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
             <button
               type="button"
               onClick={() => onNavigate('overview')}
-              className="inline-flex items-center gap-2 font-display type-heading tracking-tight text-[#3D281E] dark:text-neutral-100 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4A3225] dark:focus-visible:ring-blue-500 rounded-md px-1 -ml-1"
+              className="inline-flex items-center gap-2 text-lg leading-none font-bold tracking-tight text-ink whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-md px-1 -ml-1"
             >
               <span
                 aria-hidden="true"
@@ -46,7 +51,7 @@ export const TopNav: React.FC<TopNavProps> = ({
 
             <nav
               aria-label="Основная навигация"
-              className="hidden md:flex items-center gap-4 md:absolute md:left-1/2 md:-translate-x-1/2"
+              className="hidden md:flex items-center gap-2 md:absolute md:left-1/2 md:-translate-x-1/2"
             >
               {NAV_ITEMS.map((item) => {
                 const Icon = item.icon;
@@ -59,19 +64,29 @@ export const TopNav: React.FC<TopNavProps> = ({
                     aria-label={item.label}
                     title={item.label}
                     aria-current={isActive ? 'page' : undefined}
-                    className={`relative inline-flex items-center justify-center w-9 h-9 rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4A3225] dark:focus-visible:ring-blue-500 ${
+                    className={`inline-flex items-center justify-center h-9 rounded-lg transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                       isActive
-                        ? 'text-[#3D281E] dark:text-white'
-                        : 'text-[#8A715F] hover:text-[#3D281E] dark:text-neutral-500 dark:hover:text-neutral-200'
+                        ? 'px-2.5 text-ink'
+                        : 'px-2 text-ink-muted hover:text-ink'
                     }`}
                   >
-                    <Icon className="w-5 h-5 shrink-0" aria-hidden="true" />
-                    {isActive && (
-                      <span
-                        aria-hidden="true"
-                        className="absolute inset-x-1 -bottom-1 h-[2.5px] rounded-full bg-[#3D281E] dark:bg-white"
-                      />
-                    )}
+                    <Icon
+                      className="w-5 h-5 shrink-0"
+                      strokeWidth={isActive ? 2.3 : 1.75}
+                      aria-hidden="true"
+                    />
+                    <span
+                      aria-hidden="true"
+                      className={`grid transition-[grid-template-columns,opacity,margin] duration-200 ${
+                        isActive
+                          ? 'grid-cols-[1fr] opacity-100 ml-1.5'
+                          : 'grid-cols-[0fr] opacity-0 ml-0'
+                      }`}
+                    >
+                      <span className="overflow-hidden whitespace-nowrap text-sm leading-none">
+                        {item.mobileLabel}
+                      </span>
+                    </span>
                   </button>
                 );
               })}
@@ -84,7 +99,7 @@ export const TopNav: React.FC<TopNavProps> = ({
                 disabled={isRefreshing}
                 aria-label="Обновить"
                 title="Обновить"
-                className="inline-flex items-center justify-center w-9 h-9 rounded-lg bg-[#DCCEB8] text-[#3D281E] hover:bg-[#D2C2A8] dark:bg-[#1C1C1F] dark:text-neutral-100 dark:hover:bg-neutral-800 disabled:opacity-60 transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4A3225] dark:focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:ring-offset-[#EFE6D8] dark:focus-visible:ring-offset-[#141416]"
+                className="inline-flex items-center justify-center w-9 h-9 rounded-lg bg-canvas-control text-ink hover:bg-surface-hover disabled:opacity-60 transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
               >
                 <RefreshCw
                   className={`w-5 h-5 shrink-0 ${isRefreshing ? 'animate-spin' : ''}`}
@@ -98,10 +113,10 @@ export const TopNav: React.FC<TopNavProps> = ({
                 aria-label="Настройки"
                 title="Настройки"
                 aria-pressed={isSettingsActive}
-                className={`inline-flex items-center justify-center w-9 h-9 rounded-lg transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4A3225] dark:focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:ring-offset-[#EFE6D8] dark:focus-visible:ring-offset-[#141416] ${
+                className={`inline-flex items-center justify-center w-9 h-9 rounded-lg transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas ${
                   isSettingsActive
-                    ? 'bg-[#4A3225] text-[#E5D9C6] hover:bg-[#5B3F2F] dark:bg-blue-600 dark:text-white dark:hover:bg-blue-700'
-                    : 'bg-[#DCCEB8] text-[#3D281E] hover:bg-[#D2C2A8] dark:bg-[#1C1C1F] dark:text-neutral-100 dark:hover:bg-neutral-800'
+                    ? 'bg-accent text-on-solid hover:bg-accent-hover'
+                    : 'bg-canvas-control text-ink hover:bg-surface-hover'
                 }`}
               >
                 <Settings className="w-5 h-5 shrink-0" aria-hidden="true" />
@@ -112,7 +127,7 @@ export const TopNav: React.FC<TopNavProps> = ({
 
         <nav
           aria-label="Мобильная навигация"
-          className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#E5D9C6]/95 dark:bg-[#1C1C1F]/95 backdrop-blur-md border-t border-[#D2C2A8]/60 dark:border-neutral-800/80"
+          className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-surface/95 backdrop-blur-md border-t border-line/70"
         >
           <div className="grid grid-cols-2 h-11">
             {NAV_ITEMS.map((item) => {
@@ -126,19 +141,29 @@ export const TopNav: React.FC<TopNavProps> = ({
                   aria-label={item.label}
                   title={item.label}
                   aria-current={isActive ? 'page' : undefined}
-                  className={`relative flex items-center justify-center min-h-[44px] transition-colors ${
+                  className={`flex items-center justify-center min-h-[44px] transition-colors ${
                     isActive
-                      ? 'text-[#3D281E] dark:text-white'
-                      : 'text-[#8A715F] hover:text-[#3D281E] dark:text-neutral-500 dark:hover:text-neutral-200'
+                      ? 'text-ink'
+                      : 'text-ink-muted hover:text-ink'
                   }`}
                 >
-                  {isActive && (
-                    <span
-                      aria-hidden="true"
-                      className="absolute -top-px inset-x-0 h-[2.5px] bg-[#3D281E] dark:bg-white"
-                    />
-                  )}
-                  <Icon className="w-5 h-5 shrink-0" aria-hidden="true" />
+                  <Icon
+                    className="w-5 h-5 shrink-0"
+                    strokeWidth={isActive ? 2.3 : 1.75}
+                    aria-hidden="true"
+                  />
+                  <span
+                    aria-hidden="true"
+                    className={`grid transition-[grid-template-columns,opacity,margin] duration-200 ${
+                      isActive
+                        ? 'grid-cols-[1fr] opacity-100 ml-1.5'
+                        : 'grid-cols-[0fr] opacity-0 ml-0'
+                    }`}
+                  >
+                    <span className="overflow-hidden whitespace-nowrap text-sm leading-none">
+                      {item.mobileLabel}
+                    </span>
+                  </span>
                 </button>
               );
             })}

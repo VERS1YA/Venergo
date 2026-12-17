@@ -32,16 +32,16 @@ export const WidgetCard: React.FC<WidgetCardProps> = ({
   embeddedSurface = false,
 }) => {
   const surfaceClass = embeddedSurface
-    ? 'bg-[#E5D9C6] shadow-sm dark:shadow-none dark:bg-[#1C1C1F]'
-    : 'bg-[#DCCEB8] dark:bg-[#141416]';
+    ? 'bg-surface shadow-xs dark:shadow-none'
+    : 'bg-surface-well';
   const innerSurfaceClass = embeddedSurface
-    ? 'bg-[#DCCEB8] dark:bg-[#141416]'
-    : 'bg-[#E5D9C6] dark:bg-[#1C1C1F]';
+    ? 'bg-surface-well'
+    : 'bg-surface';
 
   if (!schedule) {
     return (
       <div className={`rounded-2xl ${surfaceClass} p-4 space-y-3`}>
-        <div className="type-body text-[#6E5444] dark:text-neutral-400">
+        <div className="text-sm leading-normal text-ink-muted">
           Загрузка графика 6.1...
         </div>
       </div>
@@ -53,7 +53,7 @@ export const WidgetCard: React.FC<WidgetCardProps> = ({
 
   return (
     <div className={`rounded-2xl ${surfaceClass} p-4 space-y-3 w-full`}>
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex items-center justify-between gap-2 sm:gap-3">
         <button
           type="button"
           onClick={onOpenApp}
@@ -63,10 +63,8 @@ export const WidgetCard: React.FC<WidgetCardProps> = ({
           }`}
         >
           <div
-            className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${
-              state.isPowerOn
-                ? 'bg-green-500/30 text-green-700 dark:bg-green-500/25 dark:text-green-400'
-                : 'bg-red-500/30 text-red-700 dark:bg-red-500/25 dark:text-red-400'
+            className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 text-on-solid ${
+              state.isPowerOn ? 'bg-power-on' : 'bg-power-off'
             }`}
           >
             {state.isPowerOn ? (
@@ -76,16 +74,14 @@ export const WidgetCard: React.FC<WidgetCardProps> = ({
             )}
           </div>
           <div className="min-w-0">
-            <p className="font-display type-body font-bold text-[#3D281E] dark:text-white truncate">
+            <p className="text-sm sm:text-base leading-tight font-bold tracking-tight text-ink truncate">
               {preset === 'timeline'
                 ? `График ${schedule.queue} · ${state.todayStats.availabilityPercent}%`
                 : `Venergo · ${schedule.queue}`}
             </p>
             <p
-              className={`type-caption truncate ${
-                state.isPowerOn
-                  ? 'text-green-700 dark:text-green-400'
-                  : 'text-red-700 dark:text-red-400'
+              className={`text-xs leading-tight truncate ${
+                state.isPowerOn ? 'text-power-on' : 'text-power-off'
               }`}
             >
               {state.isPowerOn ? 'Есть электроэнергия' : 'Без электроэнергии'}
@@ -99,7 +95,7 @@ export const WidgetCard: React.FC<WidgetCardProps> = ({
             onClick={onRefresh}
             disabled={isRefreshing}
             aria-label="Обновить"
-            className={`inline-flex items-center justify-center w-9 h-9 rounded-lg ${innerSurfaceClass} text-[#3D281E] dark:text-neutral-200 hover:bg-[#D2C2A8] dark:hover:bg-neutral-800 disabled:opacity-60 transition-colors shrink-0`}
+            className={`inline-flex items-center justify-center w-9 h-9 rounded-lg ${innerSurfaceClass} text-ink hover:bg-surface-hover disabled:opacity-60 transition-colors shrink-0`}
           >
             <RefreshCw
               className={`w-5 h-5 shrink-0 ${isRefreshing ? 'animate-spin' : ''}`}
@@ -111,15 +107,15 @@ export const WidgetCard: React.FC<WidgetCardProps> = ({
 
       {preset === 'status' ? (
         <>
-          <div className="flex items-baseline justify-between gap-3">
-            <span className="type-caption uppercase tracking-wider text-[#6E5444] dark:text-neutral-400">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+            <span className="text-xs leading-normal uppercase tracking-wider text-ink-muted">
               {state.isPowerOn
                 ? state.secondsToNextChange !== null
                   ? 'До отключения'
                   : 'Статус'
                 : 'До включения'}
             </span>
-            <span className="font-mono type-heading text-[#3D281E] dark:text-white">
+            <span className="text-xl sm:text-2xl leading-none font-bold tracking-tight tabular-nums text-ink">
               {state.secondsToNextChange !== null
                 ? formatCountdownHMS(state.secondsToNextChange)
                 : 'Без отключений'}
@@ -131,12 +127,12 @@ export const WidgetCard: React.FC<WidgetCardProps> = ({
               <div className={`h-2 w-full rounded-full ${innerSurfaceClass} overflow-hidden`}>
                 <div
                   className={`h-full rounded-full transition-all duration-500 ${
-                    state.isPowerOn ? 'bg-green-500' : 'bg-red-500'
+                    state.isPowerOn ? 'bg-power-on' : 'bg-power-off'
                   }`}
                   style={{ width: `${state.progressPercent}%` }}
                 />
               </div>
-              <div className="flex items-center justify-between type-caption font-mono text-[#6E5444] dark:text-neutral-400">
+              <div className="flex items-center justify-between text-xs leading-normal tabular-nums text-ink-muted">
                 <span>
                   {state.currentWindow.start} –{' '}
                   {state.currentWindow.isTomorrowEnd ? 'завтра ' : ''}
@@ -148,28 +144,28 @@ export const WidgetCard: React.FC<WidgetCardProps> = ({
           )}
 
           <div className={`rounded-xl ${innerSurfaceClass} p-3 space-y-1`}>
-            <p className="type-caption uppercase tracking-wider text-[#6E5444] dark:text-neutral-400">
+            <p className="text-xs leading-normal text-ink-muted">
               {state.isPowerOn ? 'Следующее отключение' : 'Следующее включение'}
             </p>
             {state.isPowerOn ? (
               state.nextOutage ? (
                 <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
-                  <span className="font-mono type-body font-bold text-[#3D281E] dark:text-white">
+                  <span className="text-sm sm:text-base leading-snug font-bold tabular-nums text-ink">
                     {state.nextOutage.isTomorrow ? 'Завтра, ' : ''}
                     {state.nextOutage.start} – {state.nextOutage.end}
                   </span>
-                  <span className="type-caption text-[#6E5444] dark:text-neutral-400 shrink-0">
+                  <span className="text-xs leading-normal text-ink-muted shrink-0">
                     {formatHumanDuration(state.nextOutage.durationMinutes)}
                   </span>
                 </div>
               ) : (
-                <p className="type-body text-green-700 dark:text-green-400">
+                <p className="text-sm leading-snug text-power-on">
                   {schedule.published.tomorrow ? 'Не запланировано' : 'Сегодня больше нет'}
                 </p>
               )
             ) : state.nextRestore ? (
               <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
-                <span className="font-mono type-body font-bold text-[#3D281E] dark:text-white">
+                <span className="text-sm sm:text-base leading-snug font-bold tabular-nums text-ink">
                   {state.nextRestore.isTomorrow ? 'Завтра, ' : ''}
                   {state.nextRestore.time} –{' '}
                   {state.nextRestore.endIsTomorrow && !state.nextRestore.isTomorrow
@@ -177,12 +173,12 @@ export const WidgetCard: React.FC<WidgetCardProps> = ({
                     : ''}
                   {state.nextRestore.end}
                 </span>
-                <span className="type-caption text-[#6E5444] dark:text-neutral-400 shrink-0">
+                <span className="text-xs leading-normal text-ink-muted shrink-0">
                   {formatHumanDuration(state.nextRestore.durationMinutes)}
                 </span>
               </div>
             ) : (
-              <p className="type-body text-[#5A4234] dark:text-neutral-300">
+              <p className="text-sm leading-snug text-ink-secondary">
                 Время уточняется
               </p>
             )}

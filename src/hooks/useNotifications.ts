@@ -92,7 +92,7 @@ async function dispatchBrowserNotification(title: string, body: string) {
         await reg.showNotification(title, {
           body,
           icon: '/pwa-192x192.png',
-          badge: '/pwa-192x192.png',
+          badge: '/logo.png',
           tag: `venergo-${Date.now()}`,
         });
         return;

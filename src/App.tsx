@@ -346,7 +346,7 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#EFE6D8] text-[#3D281E] dark:bg-[#141416] dark:text-neutral-100 pb-12 md:pb-4 overflow-x-hidden">
+    <div className="min-h-screen flex flex-col bg-canvas text-ink pb-12 md:pb-4 overflow-x-hidden">
       <TopNav
         activePage={activePage}
         onNavigate={setActivePage}
@@ -354,22 +354,22 @@ export default function App() {
         isRefreshing={isRefreshing}
       />
 
-      <main className="flex-1 w-full max-w-5xl mx-auto px-3 sm:px-5 py-3 sm:py-4 space-y-3">
+      <main className="flex-1 w-full max-w-5xl mx-auto px-3 sm:px-5 pt-0 pb-3 sm:pt-0.5 sm:pb-4 space-y-3">
         {refreshToast && (
           <div
             role="status"
             aria-live="polite"
-            className="w-full flex items-center justify-between gap-3 rounded-2xl bg-[#E5D9C6] shadow-xs dark:shadow-none dark:bg-[#1C1C1F] px-4 py-3 type-body text-[#3D281E] dark:text-neutral-100"
+            className="w-full flex items-center justify-between gap-3 rounded-2xl bg-surface shadow-xs dark:shadow-none px-4 py-3 text-sm leading-snug text-ink"
           >
             <div className="flex items-center gap-3 min-w-0">
-              <CheckCircle2 className="w-5 h-5 text-green-700 dark:text-green-400 shrink-0" aria-hidden="true" />
-              <span className="font-mono type-body truncate">{refreshToast}</span>
+              <CheckCircle2 className="w-5 h-5 text-power-on shrink-0" aria-hidden="true" />
+              <span className="text-sm leading-snug truncate tabular-nums">{refreshToast}</span>
             </div>
             <button
               type="button"
               onClick={() => setRefreshToast(null)}
               aria-label="Закрыть"
-              className="p-1 rounded-lg text-[#6E5444] hover:text-[#3D281E] dark:text-neutral-400 dark:hover:text-neutral-200 shrink-0"
+              className="p-1 rounded-lg text-ink-muted hover:text-ink shrink-0"
             >
               <X className="w-5 h-5" />
             </button>
@@ -379,9 +379,9 @@ export default function App() {
         {!isOnline && (
           <div
             role="status"
-            className="flex items-center gap-3 rounded-2xl bg-amber-500/15 px-4 py-3 type-body text-amber-950 dark:text-amber-200"
+            className="flex items-center gap-3 rounded-2xl bg-power-warn/20 px-4 py-3 text-sm leading-snug text-ink"
           >
-            <WifiOff className="w-5 h-5 shrink-0" aria-hidden="true" />
+            <WifiOff className="w-5 h-5 text-power-warn shrink-0" aria-hidden="true" />
             <span>Офлайн-режим</span>
           </div>
         )}
@@ -389,14 +389,14 @@ export default function App() {
         {errorState && (
           <div
             role="alert"
-            className="flex items-start justify-between gap-4 rounded-2xl bg-red-500/30 dark:bg-red-500/25 px-4 py-3 type-body text-red-950 dark:text-red-200"
+            className="flex items-start justify-between gap-4 rounded-2xl bg-power-off/20 px-4 py-3 text-sm leading-snug text-ink"
           >
             <div className="flex items-start gap-3">
-              <AlertCircle className="w-5 h-5 mt-0.5 shrink-0" aria-hidden="true" />
+              <AlertCircle className="w-5 h-5 mt-0.5 text-power-off shrink-0" aria-hidden="true" />
               <div>
                 <p>{errorState.message}</p>
                 {errorState.code === 'credentials_missing' && (
-                  <p className="type-caption opacity-85 mt-1">
+                  <p className="text-xs leading-normal text-ink-secondary mt-1">
                     Добавьте KOLIBUDE_CLIENT_ID и KOLIBUDE_CLIENT_SECRET в Secrets.
                   </p>
                 )}
@@ -405,7 +405,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => void fetchSchedule(true, true)}
-              className="type-caption underline underline-offset-4 whitespace-nowrap shrink-0"
+              className="text-xs leading-none underline underline-offset-4 whitespace-nowrap shrink-0"
             >
               Повторить
             </button>
@@ -417,18 +417,18 @@ export default function App() {
             {alerts.map((alert) => (
               <div
                 key={alert.id}
-                className="flex items-start justify-between gap-4 rounded-2xl bg-[#E5D9C6] shadow-xs dark:shadow-none dark:bg-[#1C1C1F] px-4 py-3"
+                className="flex items-start justify-between gap-4 rounded-2xl bg-surface shadow-xs dark:shadow-none px-4 py-3"
               >
                 <div className="flex items-start gap-3">
-                  <Bell className="w-5 h-5 text-[#4A3225] dark:text-blue-400 mt-0.5 shrink-0" />
+                  <Bell className="w-5 h-5 text-accent mt-0.5 shrink-0" />
                   <div>
-                    <p className="type-body text-[#3D281E] dark:text-white">
+                    <p className="text-sm leading-snug text-ink">
                       {alert.title}{' '}
-                      <span className="font-mono type-caption text-[#6E5444] dark:text-neutral-400">
+                      <span className="text-xs leading-normal tabular-nums text-ink-muted">
                         · {alert.timestamp}
                       </span>
                     </p>
-                    <p className="type-caption text-[#6E5444] dark:text-neutral-300 mt-0.5">
+                    <p className="text-xs leading-normal text-ink-secondary mt-0.5">
                       {alert.body}
                     </p>
                   </div>
@@ -437,7 +437,7 @@ export default function App() {
                   type="button"
                   onClick={() => dismissAlert(alert.id)}
                   aria-label="Закрыть"
-                  className="p-1.5 rounded-lg text-[#6E5444] hover:text-[#3D281E] dark:text-neutral-400 dark:hover:text-neutral-200"
+                  className="p-1.5 rounded-lg text-ink-muted hover:text-ink"
                 >
                   <X className="w-5 h-5" />
                 </button>

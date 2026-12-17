@@ -51,16 +51,16 @@ export const TimelineTrack: React.FC<TimelineTrackProps> = ({
   };
 
   const getArrowColorClass = (state: HourSplitState): string => {
-    if (state.mode === 'on') return 'text-green-500';
-    if (state.mode === 'off') return 'text-red-500';
+    if (state.mode === 'on') return 'text-power-on';
+    if (state.mode === 'off') return 'text-power-off';
     if (currentMinutes !== null) {
       const inFirstHalf = currentMinutes % 60 < 30;
       if (state.mode === 'top-off') {
-        return inFirstHalf ? 'text-red-500' : 'text-green-500';
+        return inFirstHalf ? 'text-power-off' : 'text-power-on';
       }
-      return inFirstHalf ? 'text-green-500' : 'text-red-500';
+      return inFirstHalf ? 'text-power-on' : 'text-power-off';
     }
-    return 'text-orange-500';
+    return 'text-power-possible';
   };
 
   const isInteractive = Boolean(onSelectHour);
@@ -87,19 +87,19 @@ export const TimelineTrack: React.FC<TimelineTrackProps> = ({
           const barContent = (
             <div className={`w-full h-full overflow-hidden ${radiusClass}`}>
               {state.mode === 'on' && (
-                <div className="w-full h-full bg-green-500" />
+                <div className="w-full h-full bg-power-on" />
               )}
-              {state.mode === 'off' && <div className="w-full h-full bg-red-500" />}
+              {state.mode === 'off' && <div className="w-full h-full bg-power-off" />}
               {state.mode === 'top-off' && (
                 <div className="w-full h-full flex flex-col">
-                  <div className="h-1/2 w-full bg-red-500" />
-                  <div className="h-1/2 w-full bg-green-500" />
+                  <div className="h-1/2 w-full bg-power-off" />
+                  <div className="h-1/2 w-full bg-power-on" />
                 </div>
               )}
               {state.mode === 'bottom-off' && (
                 <div className="w-full h-full flex flex-col">
-                  <div className="h-1/2 w-full bg-green-500" />
-                  <div className="h-1/2 w-full bg-red-500" />
+                  <div className="h-1/2 w-full bg-power-on" />
+                  <div className="h-1/2 w-full bg-power-off" />
                 </div>
               )}
             </div>
@@ -128,8 +128,8 @@ export const TimelineTrack: React.FC<TimelineTrackProps> = ({
                 aria-pressed={isSelected}
                 className={`relative flex-1 min-w-0 h-full p-0 border-0 bg-transparent cursor-pointer transition-all duration-200 focus-visible:outline-none ${radiusClass} ${
                   isSelected
-                    ? '-translate-y-1.5 brightness-110 z-20 drop-shadow-md'
-                    : 'hover:brightness-110'
+                    ? '-translate-y-1.5 z-20 drop-shadow-md'
+                    : 'hover:-translate-y-0.5'
                 }`}
               >
                 {arrowIndicator}

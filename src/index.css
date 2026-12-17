@@ -1,41 +1,97 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
 
-@utility type-heading {
-  font-size: clamp(18px, 4.8vw, 20px);
-  line-height: 1.35;
-  font-weight: 700;
+@theme {
+  --font-sans: 'Open Sans', system-ui, -apple-system, sans-serif;
+  --font-mono: 'Open Sans', system-ui, -apple-system, sans-serif;
+  --font-serif: initial;
+  --font-display: 'Open Sans', system-ui, -apple-system, sans-serif;
 }
 
-@utility type-body {
-  font-size: 14px;
-  line-height: 20px;
-  font-weight: 400;
-}
-
-@utility type-caption {
-  font-size: 12px;
-  line-height: 16px;
-  font-weight: 300;
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-surface-well: var(--surface-well);
+  --color-surface-hover: var(--surface-hover);
+  --color-surface-raised: var(--surface-raised);
+  --color-canvas-control: var(--canvas-control);
+  --color-switch-off: var(--switch-off);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-ink-secondary: var(--ink-secondary);
+  --color-ink-muted: var(--ink-muted);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-on-solid: var(--on-solid);
+  --color-power-on: var(--power-on);
+  --color-power-off: var(--power-off);
+  --color-power-warn: var(--power-warn);
+  --color-power-possible: var(--power-possible);
 }
 
 @layer base {
   :root {
-    --font-display: 'Open Sans', system-ui, -apple-system, sans-serif;
-    --font-sans: 'Open Sans', system-ui, -apple-system, sans-serif;
-    --font-mono: 'Open Sans', system-ui, -apple-system, sans-serif;
+    color-scheme: light;
+
+    --canvas: #EFE6D8;
+    --surface: #E5D9C6;
+    --surface-well: #DCCEB8;
+    --surface-hover: #D2C2A8;
+    --surface-raised: #EFE6D8;
+    --canvas-control: #DCCEB8;
+    --switch-off: #C8B79D;
+    --line: #C8B79D;
+
+    --ink: #3D281E;
+    --ink-secondary: #5A4234;
+    --ink-muted: #6E5444;
+
+    --accent: #3D281E;
+    --accent-hover: #4A3225;
+    --on-solid: #FFFFFF;
+
+    --power-on: #15803d;
+    --power-off: #b91c1c;
+    --power-warn: #b45309;
+    --power-possible: #c2410c;
+  }
+
+  .dark {
+    color-scheme: dark;
+
+    --canvas: #141416;
+    --surface: #1C1C1F;
+    --surface-well: #141416;
+    --surface-hover: #27272A;
+    --surface-raised: #2A2A2E;
+    --canvas-control: #1C1C1F;
+    --switch-off: #3A3A40;
+    --line: #2E2E32;
+
+    --ink: #FFFFFF;
+    --ink-secondary: #D4D4D8;
+    --ink-muted: #A1A1AA;
+
+    --accent: #FFFFFF;
+    --accent-hover: #E4E4E7;
+    --on-solid: #141416;
+
+    --power-on: #22c55e;
+    --power-off: #ef4444;
+    --power-warn: #f59e0b;
+    --power-possible: #f97316;
+  }
+
+  html, :host {
+    font-family: var(--font-sans);
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
   }
 
   body {
     font-family: var(--font-sans);
-  }
-
-  h1, h2, h3, .font-display {
-    font-family: var(--font-display);
-  }
-
-  .font-mono {
-    font-family: var(--font-mono);
-    font-variant-numeric: tabular-nums;
+    font-size: 14px;
+    line-height: 1.5;
+    font-weight: 400;
   }
 }
