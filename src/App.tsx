@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AlertCircle, Bell, CheckCircle2, WifiOff, X } from 'lucide-react';
+import { AlertCircle, CheckCircle2, WifiOff, X } from 'lucide-react';
+import { AnimatedBellIcon } from './components/AnimatedIcons';
 import { EmbedWidgetView } from './components/EmbedWidgetView';
 import { OverviewPage } from './components/OverviewPage';
 import { SchedulePage } from './components/SchedulePage';
@@ -17,10 +18,8 @@ import type {
 } from './types/schedule';
 import {
   formatSyncTime,
-  getKyivNow,
   mergeStatsHistory,
   recordTodayStats,
-  type KyivNow,
 } from './utils/scheduleEngine';
 
 const SCHEDULE_CACHE_KEY = 'venergo:schedule-cache';
@@ -65,6 +64,15 @@ function loadCachedSchedule(): ScheduleData | null {
   }
 }
 
+function scheduleContentSignature(data: ScheduleData): string {
+  return JSON.stringify([
+    data.todayDate,
+    data.tomorrowDate,
+    data.published,
+    data.intervals,
+  ]);
+}
+
 function loadTheme(): ThemeMode {
   try {
     const saved = localStorage.getItem(THEME_STORAGE_KEY);
@@ -75,6 +83,19 @@ function loadTheme(): ThemeMode {
   } catch {
     return 'dark';
   }
+}
+
+function resolveIsDark(theme: ThemeMode): boolean {
+  if (theme === 'dark') return true;
+  if (theme === 'light') return false;
+  if (theme === 'smart') {
+    const localHour = new Date().getHours();
+    return localHour < 8 || localHour >= 18;
+  }
+  return (
+    typeof window !== 'undefined' &&
+    Boolean(window.matchMedia?.('(prefers-color-scheme: dark)').matches)
+  );
 }
 
 function loadAutoRefreshConfig(): {
@@ -115,36 +136,66 @@ function getInitialEmbedWidget(): { isEmbed: boolean; preset: WidgetPreset } {
   return { isEmbed, preset };
 }
 
+interface InitialAppState {
+  embed: { isEmbed: boolean; preset: WidgetPreset };
+  schedule: ScheduleData | null;
+  autoRefresh: { enabled: boolean; minutes: AutoRefreshIntervalMinutes };
+  theme: ThemeMode;
+}
+
+function readInitialAppState(): InitialAppState {
+  return {
+    embed: getInitialEmbedWidget(),
+    schedule: loadCachedSchedule(),
+    autoRefresh: loadAutoRefreshConfig(),
+    theme: loadTheme(),
+  };
+}
+
 export default function App() {
-  const initialEmbed = getInitialEmbedWidget();
-  const [embedMode, setEmbedMode] = useState(initialEmbed.isEmbed);
-  const [widgetPreset, setWidgetPreset] = useState<WidgetPreset>(initialEmbed.preset);
+  const initialRef = useRef<InitialAppState | null>(null);
+  if (!initialRef.current) {
+    initialRef.current = readInitialAppState();
+  }
+  const initial = initialRef.current;
+
+  const [embedMode, setEmbedMode] = useState(initial.embed.isEmbed);
+  const [widgetPreset, setWidgetPreset] = useState<WidgetPreset>(initial.embed.preset);
 
   const [activePage, setActivePage] = useState<AppPage>(getInitialPage);
-  const [schedule, setSchedule] = useState<ScheduleData | null>(loadCachedSchedule);
+  const [schedule, setSchedule] = useState<ScheduleData | null>(initial.schedule);
   const [statsHistory, setStatsHistory] = useState<StatsHistoryMap>(() =>
-    loadStatsHistory(loadCachedSchedule())
+    loadStatsHistory(initial.schedule)
   );
-  const [kyivNow, setKyivNow] = useState<KyivNow>(() => getKyivNow());
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [errorState, setErrorState] = useState<{
     code: string;
     message: string;
   } | null>(null);
 
-  const initialAutoRefresh = loadAutoRefreshConfig();
-  const [autoRefreshEnabled, setAutoRefreshEnabled] = useState(initialAutoRefresh.enabled);
+  const [autoRefreshEnabled, setAutoRefreshEnabled] = useState(initial.autoRefresh.enabled);
   const [autoRefreshMinutes, setAutoRefreshMinutes] = useState<AutoRefreshIntervalMinutes>(
-    initialAutoRefresh.minutes
+    initial.autoRefresh.minutes
   );
-  const [, setSecondsToAutoRefresh] = useState(initialAutoRefresh.minutes * 60);
+  const autoRefreshMinutesRef = useRef(initial.autoRefresh.minutes);
+  const nextAutoRefreshAtRef = useRef(Date.now() + initial.autoRefresh.minutes * 60_000);
+  const scheduleSigRef = useRef<string | null>(
+    initial.schedule ? scheduleContentSignature(initial.schedule) : null
+  );
+  const todaySigRef = useRef<string | null>(
+    initial.schedule
+      ? `${initial.schedule.todayDate}:${JSON.stringify(initial.schedule.intervals.today)}`
+      : null
+  );
 
-  const [theme, setTheme] = useState<ThemeMode>(loadTheme);
+  const [theme, setTheme] = useState<ThemeMode>(initial.theme);
+  const [isDarkResolved, setIsDarkResolved] = useState<boolean>(() =>
+    resolveIsDark(initial.theme)
+  );
   const [refreshToast, setRefreshToast] = useState<string | null>(null);
-  const [lastUpdatedAt, setLastUpdatedAt] = useState<string | null>(() => {
-    const cached = loadCachedSchedule();
-    return cached?.serverSyncedAt || cached?.fetchedAt || null;
-  });
+  const [lastUpdatedAt, setLastUpdatedAt] = useState<string | null>(
+    initial.schedule?.serverSyncedAt || initial.schedule?.fetchedAt || null
+  );
   const toastTimerRef = useRef<number | null>(null);
   const isOnline = useOnlineStatus();
   const pwaInstall = usePWAInstall();
@@ -167,15 +218,8 @@ export default function App() {
     }
 
     const applyTheme = () => {
-      const prefersDark =
-        window.matchMedia &&
-        window.matchMedia('(prefers-color-scheme: dark)').matches;
-      const localHour = new Date().getHours();
-      const smartIsDark = localHour < 8 || localHour >= 18;
-      const shouldBeDark =
-        theme === 'dark' ||
-        (theme === 'system' && prefersDark) ||
-        (theme === 'smart' && smartIsDark);
+      const shouldBeDark = resolveIsDark(theme);
+      setIsDarkResolved((prev) => (prev === shouldBeDark ? prev : shouldBeDark));
       document.documentElement.classList.toggle('dark', shouldBeDark);
       const themeMeta = document.querySelector('meta[name="theme-color"]');
       if (themeMeta) {
@@ -184,12 +228,13 @@ export default function App() {
     };
 
     applyTheme();
-    const media = window.matchMedia('(prefers-color-scheme: dark)');
-    media.addEventListener('change', applyTheme);
+    const media =
+      theme === 'system' ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+    media?.addEventListener('change', applyTheme);
     const smartInterval =
-      theme === 'smart' ? window.setInterval(applyTheme, 30_000) : null;
+      theme === 'smart' ? window.setInterval(applyTheme, 60_000) : null;
     return () => {
-      media.removeEventListener('change', applyTheme);
+      media?.removeEventListener('change', applyTheme);
       if (smartInterval !== null) {
         window.clearInterval(smartInterval);
       }
@@ -197,6 +242,8 @@ export default function App() {
   }, [theme]);
 
   useEffect(() => {
+    autoRefreshMinutesRef.current = autoRefreshMinutes;
+    nextAutoRefreshAtRef.current = Date.now() + autoRefreshMinutes * 60_000;
     try {
       localStorage.setItem(
         AUTO_REFRESH_STORAGE_KEY,
@@ -206,6 +253,14 @@ export default function App() {
       // ignore
     }
   }, [autoRefreshEnabled, autoRefreshMinutes]);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, []);
 
   const showRefreshToast = useCallback((text: string) => {
     setRefreshToast(text);
@@ -218,95 +273,156 @@ export default function App() {
     }, 4000);
   }, []);
 
-  const fetchSchedule = useCallback(async (force = false, fromButton = false) => {
-    setIsRefreshing(true);
-    try {
-      const res = await fetch(`/api/schedule${force ? '?force=1' : ''}`, {
-        cache: 'no-store',
-      });
-      const json = await res.json();
+  const fetchServerStats = useCallback(() => {
+    void fetch('/api/stats', { cache: 'no-store' })
+      .then((statsRes) => (statsRes.ok ? statsRes.json() : null))
+      .then((statsJson: { days?: StatsHistoryMap } | null) => {
+        if (statsJson?.days) {
+          setStatsHistory((prev) => {
+            const merged = mergeStatsHistory(prev, statsJson.days!);
+            if (merged !== prev) saveStatsHistory(merged);
+            return merged;
+          });
+        }
+      })
+      .catch(() => {});
+  }, []);
 
-      if (!res.ok) {
-        setErrorState({
-          code: json.error || 'fetch_error',
-          message:
-            json.message || 'Ошибка загрузки графика.',
-        });
-        return;
-      }
-
-      const data = json as ScheduleData;
-      const syncedIso = data.serverSyncedAt || data.fetchedAt || new Date().toISOString();
-      setSchedule(data);
-      setStatsHistory((prev) => {
-        const next = recordTodayStats(prev, data);
-        saveStatsHistory(next);
-        return next;
-      });
-      setLastUpdatedAt(syncedIso);
-      setErrorState(null);
-      setSecondsToAutoRefresh(autoRefreshMinutes * 60);
-      if (fromButton) {
-        showRefreshToast(`Обновлено в ${formatSyncTime(syncedIso)}`);
-      }
+  const fetchSchedule = useCallback(
+    async (force = false, fromButton = false) => {
+      setIsRefreshing(true);
       try {
-        localStorage.setItem(SCHEDULE_CACHE_KEY, JSON.stringify(data));
-      } catch {
-        // ignore
-      }
-      void fetch('/api/stats', { cache: 'no-store' })
-        .then((statsRes) => (statsRes.ok ? statsRes.json() : null))
-        .then((statsJson: { days?: StatsHistoryMap } | null) => {
-          if (statsJson?.days) {
-            setStatsHistory((prev) => {
-              const merged = mergeStatsHistory(prev, statsJson.days!);
-              saveStatsHistory(merged);
-              return merged;
-            });
+        const res = await fetch(`/api/schedule${force ? '?force=1' : ''}`, {
+          cache: 'no-store',
+        });
+        const json = await res.json();
+
+        if (!res.ok) {
+          setErrorState({
+            code: json.error || 'fetch_error',
+            message: json.message || 'Ошибка загрузки графика.',
+          });
+          return;
+        }
+
+        const data = json as ScheduleData;
+        const syncedIso =
+          data.serverSyncedAt || data.fetchedAt || new Date().toISOString();
+        const nextSig = scheduleContentSignature(data);
+        const nextTodaySig = `${data.todayDate}:${JSON.stringify(data.intervals.today)}`;
+        const hadTodaySig = todaySigRef.current !== null;
+        const contentChanged = nextSig !== scheduleSigRef.current;
+        const todayChanged = nextTodaySig !== todaySigRef.current;
+
+        scheduleSigRef.current = nextSig;
+        todaySigRef.current = nextTodaySig;
+
+        if (contentChanged) {
+          setSchedule(data);
+        }
+        if (todayChanged) {
+          setStatsHistory((prev) => {
+            const next = recordTodayStats(prev, data);
+            if (next !== prev) saveStatsHistory(next);
+            return next;
+          });
+        }
+        setLastUpdatedAt(syncedIso);
+        setErrorState(null);
+        nextAutoRefreshAtRef.current = Date.now() + autoRefreshMinutesRef.current * 60_000;
+        if (fromButton) {
+          showRefreshToast(`Обновлено в ${formatSyncTime(syncedIso)}`);
+        }
+        if (contentChanged || fromButton) {
+          try {
+            localStorage.setItem(SCHEDULE_CACHE_KEY, JSON.stringify(data));
+          } catch {
+            // ignore
           }
-        })
-        .catch(() => {});
-    } catch {
-      setErrorState({
-        code: 'network_error',
-        message: 'Нет соединения с сервером.',
-      });
-    } finally {
-      setIsRefreshing(false);
-    }
-  }, [autoRefreshMinutes, showRefreshToast]);
+        }
+        if ((hadTodaySig && todayChanged) || fromButton) {
+          fetchServerStats();
+        }
+      } catch {
+        setErrorState({
+          code: 'network_error',
+          message: 'Нет соединения с сервером.',
+        });
+      } finally {
+        setIsRefreshing(false);
+      }
+    },
+    [fetchServerStats, showRefreshToast]
+  );
 
   useEffect(() => {
     void fetchSchedule(false);
+    fetchServerStats();
+  }, [fetchSchedule, fetchServerStats]);
+
+  useEffect(() => {
+    if (!autoRefreshEnabled) return;
+
+    let timerId: number | null = null;
+    const clearTimer = () => {
+      if (timerId !== null) {
+        window.clearTimeout(timerId);
+        timerId = null;
+      }
+    };
+
+    const scheduleTimer = () => {
+      clearTimer();
+      if (document.hidden) return;
+      const delay = Math.max(1000, nextAutoRefreshAtRef.current - Date.now());
+      timerId = window.setTimeout(() => {
+        timerId = null;
+        if (document.hidden) return;
+        nextAutoRefreshAtRef.current = Date.now() + autoRefreshMinutes * 60_000;
+        void fetchSchedule(true).finally(scheduleTimer);
+      }, delay);
+    };
+
+    const handleVisibility = () => {
+      if (document.hidden) {
+        clearTimer();
+      } else if (Date.now() >= nextAutoRefreshAtRef.current) {
+        nextAutoRefreshAtRef.current = Date.now() + autoRefreshMinutes * 60_000;
+        void fetchSchedule(true).finally(scheduleTimer);
+      } else {
+        scheduleTimer();
+      }
+    };
+
+    scheduleTimer();
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => {
+      clearTimer();
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, [autoRefreshEnabled, autoRefreshMinutes, fetchSchedule]);
+
+  const handleManualRefresh = useCallback(() => {
+    void fetchSchedule(true, true);
   }, [fetchSchedule]);
 
-  useEffect(() => {
-    setSecondsToAutoRefresh(autoRefreshMinutes * 60);
-  }, [autoRefreshMinutes]);
+  const handleEmbedRefresh = useCallback(() => {
+    void fetchSchedule(true);
+  }, [fetchSchedule]);
 
-  useEffect(() => {
-    const timer = window.setInterval(() => {
-      setKyivNow(getKyivNow());
-      if (autoRefreshEnabled) {
-        setSecondsToAutoRefresh((prev) => {
-          if (prev <= 1) {
-            void fetchSchedule(true);
-            return autoRefreshMinutes * 60;
-          }
-          return prev - 1;
-        });
-      }
-    }, 1000);
+  const handleOpenNotifications = useCallback(() => {
+    setActivePage('settings');
+  }, []);
 
-    return () => window.clearInterval(timer);
-  }, [autoRefreshEnabled, autoRefreshMinutes, fetchSchedule]);
+  const handleToggleAutoRefresh = useCallback(() => {
+    setAutoRefreshEnabled((p) => !p);
+  }, []);
 
   const handleOpenWidget = useCallback((preset: WidgetPreset) => {
     setWidgetPreset(preset);
     setEmbedMode(true);
     try {
-      const nextUrl = `/?embed=1&widget=${preset}`;
-      window.history.pushState({}, '', nextUrl);
+      window.history.pushState({}, '', `/?embed=1&widget=${preset}`);
     } catch {
       // ignore
     }
@@ -336,8 +452,7 @@ export default function App() {
     return (
       <EmbedWidgetView
         schedule={schedule}
-        kyivNow={kyivNow}
-        onRefresh={() => void fetchSchedule(true)}
+        onRefresh={handleEmbedRefresh}
         isRefreshing={isRefreshing}
         preset={widgetPreset}
         onExitEmbed={handleExitEmbed}
@@ -346,30 +461,34 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-canvas text-ink pb-12 md:pb-4 overflow-x-hidden">
+    <div className="min-h-screen flex flex-col bg-canvas text-ink pb-12 md:pb-4 overflow-x-clip">
       <TopNav
         activePage={activePage}
         onNavigate={setActivePage}
-        onRefresh={() => void fetchSchedule(true, true)}
+        onRefresh={handleManualRefresh}
         isRefreshing={isRefreshing}
       />
 
-      <main className="flex-1 w-full max-w-5xl mx-auto px-3 sm:px-5 pt-0 pb-3 sm:pt-0.5 sm:pb-4 space-y-3">
+      <main className="flex-1 w-full max-w-5xl mx-auto px-3 sm:px-5 pt-0 sm:pt-0.5 pb-3 sm:pb-4 space-y-3">
         {refreshToast && (
           <div
+            key="refresh-toast"
             role="status"
             aria-live="polite"
-            className="w-full flex items-center justify-between gap-3 rounded-2xl bg-surface shadow-xs dark:shadow-none px-4 py-3 text-sm leading-snug text-ink"
+            className="w-full flex items-center justify-between gap-3 rounded-2xl bg-surface shadow-xs dark:shadow-none dark:border dark:border-line/60 px-4 py-3 text-sm text-ink venergo-banner-enter"
           >
             <div className="flex items-center gap-3 min-w-0">
-              <CheckCircle2 className="w-5 h-5 text-power-on shrink-0" aria-hidden="true" />
-              <span className="text-sm leading-snug truncate tabular-nums">{refreshToast}</span>
+              <CheckCircle2
+                className="w-5 h-5 text-power-on shrink-0"
+                aria-hidden="true"
+              />
+              <span className="truncate tabular-nums">{refreshToast}</span>
             </div>
             <button
               type="button"
               onClick={() => setRefreshToast(null)}
               aria-label="Закрыть"
-              className="p-1 rounded-lg text-ink-muted hover:text-ink shrink-0"
+              className="p-1 rounded-lg text-ink-muted hover:text-ink shrink-0 cursor-pointer"
             >
               <X className="w-5 h-5" />
             </button>
@@ -379,7 +498,7 @@ export default function App() {
         {!isOnline && (
           <div
             role="status"
-            className="flex items-center gap-3 rounded-2xl bg-power-warn/20 px-4 py-3 text-sm leading-snug text-ink"
+            className="flex items-center gap-3 rounded-2xl bg-power-warn/20 px-4 py-3 text-sm text-ink venergo-banner-enter"
           >
             <WifiOff className="w-5 h-5 text-power-warn shrink-0" aria-hidden="true" />
             <span>Офлайн-режим</span>
@@ -388,15 +507,19 @@ export default function App() {
 
         {errorState && (
           <div
+            key={`error-${errorState.code}`}
             role="alert"
-            className="flex items-start justify-between gap-4 rounded-2xl bg-power-off/20 px-4 py-3 text-sm leading-snug text-ink"
+            className="flex items-start justify-between gap-4 rounded-2xl bg-power-off/20 px-4 py-3 text-sm text-ink venergo-banner-enter"
           >
             <div className="flex items-start gap-3">
-              <AlertCircle className="w-5 h-5 mt-0.5 text-power-off shrink-0" aria-hidden="true" />
+              <AlertCircle
+                className="w-5 h-5 mt-0.5 text-power-off shrink-0"
+                aria-hidden="true"
+              />
               <div>
                 <p>{errorState.message}</p>
                 {errorState.code === 'credentials_missing' && (
-                  <p className="text-xs leading-normal text-ink-secondary mt-1">
+                  <p className="text-sm text-ink-secondary mt-1">
                     Добавьте KOLIBUDE_CLIENT_ID и KOLIBUDE_CLIENT_SECRET в Secrets.
                   </p>
                 )}
@@ -404,8 +527,8 @@ export default function App() {
             </div>
             <button
               type="button"
-              onClick={() => void fetchSchedule(true, true)}
-              className="text-xs leading-none underline underline-offset-4 whitespace-nowrap shrink-0"
+              onClick={handleManualRefresh}
+              className="text-sm underline underline-offset-4 whitespace-nowrap shrink-0 cursor-pointer"
             >
               Повторить
             </button>
@@ -417,27 +540,25 @@ export default function App() {
             {alerts.map((alert) => (
               <div
                 key={alert.id}
-                className="flex items-start justify-between gap-4 rounded-2xl bg-surface shadow-xs dark:shadow-none px-4 py-3"
+                className="flex items-start justify-between gap-4 rounded-2xl bg-surface shadow-xs dark:shadow-none dark:border dark:border-line/60 px-4 py-3 venergo-banner-enter"
               >
                 <div className="flex items-start gap-3">
-                  <Bell className="w-5 h-5 text-accent mt-0.5 shrink-0" />
+                  <AnimatedBellIcon className="w-5 h-5 text-accent mt-0.5 shrink-0" />
                   <div>
-                    <p className="text-sm leading-snug text-ink">
+                    <p className="text-sm text-ink">
                       {alert.title}{' '}
-                      <span className="text-xs leading-normal tabular-nums text-ink-muted">
+                      <span className="tabular-nums text-ink-muted">
                         · {alert.timestamp}
                       </span>
                     </p>
-                    <p className="text-xs leading-normal text-ink-secondary mt-0.5">
-                      {alert.body}
-                    </p>
+                    <p className="text-sm text-ink-secondary mt-0.5">{alert.body}</p>
                   </div>
                 </div>
                 <button
                   type="button"
                   onClick={() => dismissAlert(alert.id)}
                   aria-label="Закрыть"
-                  className="p-1.5 rounded-lg text-ink-muted hover:text-ink"
+                  className="p-1.5 rounded-lg text-ink-muted hover:text-ink cursor-pointer"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -446,40 +567,39 @@ export default function App() {
           </div>
         )}
 
-        {activePage === 'overview' && (
-          <OverviewPage
-            schedule={schedule}
-            statsHistory={statsHistory}
-            kyivNow={kyivNow}
-            notificationSettings={notificationSettings}
-            onOpenNotifications={() => setActivePage('settings')}
-          />
-        )}
+        <div key={activePage} className="venergo-page-enter">
+          {activePage === 'overview' && (
+            <OverviewPage
+              schedule={schedule}
+              statsHistory={statsHistory}
+              notificationSettings={notificationSettings}
+              onOpenNotifications={handleOpenNotifications}
+            />
+          )}
 
-        {activePage === 'schedule' && (
-          <SchedulePage schedule={schedule} kyivNow={kyivNow} />
-        )}
+          {activePage === 'schedule' && <SchedulePage schedule={schedule} />}
 
-        {activePage === 'settings' && (
-          <SettingsPage
-            theme={theme}
-            onChangeTheme={setTheme}
-            notificationSettings={notificationSettings}
-            onUpdateNotifications={updateNotificationSettings}
-            permission={permission}
-            onRequestPermission={requestPermission}
-            onSendTestNotification={sendTestNotification}
-            autoRefreshEnabled={autoRefreshEnabled}
-            autoRefreshMinutes={autoRefreshMinutes}
-            onToggleAutoRefresh={() => setAutoRefreshEnabled((p) => !p)}
-            onChangeAutoRefreshMinutes={setAutoRefreshMinutes}
-            lastUpdatedAt={lastUpdatedAt}
-            schedule={schedule}
-            kyivNow={kyivNow}
-            pwaInstall={pwaInstall}
-            onOpenWidget={handleOpenWidget}
-          />
-        )}
+          {activePage === 'settings' && (
+            <SettingsPage
+              theme={theme}
+              isDarkPreview={isDarkResolved}
+              onChangeTheme={setTheme}
+              notificationSettings={notificationSettings}
+              onUpdateNotifications={updateNotificationSettings}
+              permission={permission}
+              onRequestPermission={requestPermission}
+              onSendTestNotification={sendTestNotification}
+              autoRefreshEnabled={autoRefreshEnabled}
+              autoRefreshMinutes={autoRefreshMinutes}
+              onToggleAutoRefresh={handleToggleAutoRefresh}
+              onChangeAutoRefreshMinutes={setAutoRefreshMinutes}
+              lastUpdatedAt={lastUpdatedAt}
+              schedule={schedule}
+              pwaInstall={pwaInstall}
+              onOpenWidget={handleOpenWidget}
+            />
+          )}
+        </div>
       </main>
     </div>
   );

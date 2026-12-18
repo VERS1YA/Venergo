@@ -6,7 +6,40 @@ import type {
   TimeInterval,
 } from '../types/schedule';
 
-export const KYIV_TZ = 'Europe/Kyiv';
+const KYIV_TZ = 'Europe/Kyiv';
+
+const KYIV_NOW_FMT = new Intl.DateTimeFormat('en-CA', {
+  timeZone: KYIV_TZ,
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+  hour12: false,
+});
+
+const SHORT_DATE_FMT = new Intl.DateTimeFormat('ru-RU', {
+  day: 'numeric',
+  month: 'short',
+  timeZone: 'UTC',
+});
+
+const SYNC_DATE_FMT = new Intl.DateTimeFormat('ru-RU', {
+  timeZone: KYIV_TZ,
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+});
+
+const SYNC_TIME_FMT = new Intl.DateTimeFormat('ru-RU', {
+  timeZone: KYIV_TZ,
+  hour: '2-digit',
+  minute: '2-digit',
+});
+
+const shortDateCache = new Map<string, string>();
+const normalizedIntervalsCache = new WeakMap<TimeInterval[], TimeInterval[]>();
 
 export interface KyivNow {
   dateStr: string;
@@ -15,21 +48,11 @@ export interface KyivNow {
   seconds: number;
   minutesOfDay: number;
   secondsOfDay: number;
-  timeLabel: string;
   shortTimeLabel: string;
 }
 
 export function getKyivNow(now: Date = new Date()): KyivNow {
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: KYIV_TZ,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hour12: false,
-  }).formatToParts(now);
+  const parts = KYIV_NOW_FMT.formatToParts(now);
 
   const map: Record<string, string> = {};
   for (const p of parts) {
@@ -49,19 +72,24 @@ export function getKyivNow(now: Date = new Date()): KyivNow {
     seconds,
     minutesOfDay: hours * 60 + minutes,
     secondsOfDay: hours * 3600 + minutes * 60 + seconds,
-    timeLabel: `${pad(hours)}:${pad(minutes)}:${pad(seconds)}`,
     shortTimeLabel: `${pad(hours)}:${pad(minutes)}`,
   };
 }
 
 export function timeToMinutes(hhmm: string): number {
+  if (hhmm.length === 5 && hhmm.charCodeAt(2) === 58) {
+    return (
+      (hhmm.charCodeAt(0) - 48) * 600 +
+      (hhmm.charCodeAt(1) - 48) * 60 +
+      (hhmm.charCodeAt(3) - 48) * 10 +
+      (hhmm.charCodeAt(4) - 48)
+    );
+  }
   const [hStr, mStr] = hhmm.split(':');
-  const h = Number(hStr);
-  const m = Number(mStr);
-  return h * 60 + m;
+  return Number(hStr) * 60 + Number(mStr);
 }
 
-export function minutesToTime(totalMinutes: number): string {
+function minutesToTime(totalMinutes: number): string {
   const clamped = Math.max(0, Math.min(1440, Math.round(totalMinutes)));
   const h = Math.floor(clamped / 60);
   const m = clamped % 60;
@@ -69,6 +97,9 @@ export function minutesToTime(totalMinutes: number): string {
 }
 
 export function normalizeIntervals(intervals: TimeInterval[]): TimeInterval[] {
+  const cached = normalizedIntervalsCache.get(intervals);
+  if (cached) return cached;
+
   const sorted = [...intervals]
     .filter(([start, end]) => timeToMinutes(end) > timeToMinutes(start))
     .sort((a, b) => timeToMinutes(a[0]) - timeToMinutes(b[0]));
@@ -88,6 +119,8 @@ export function normalizeIntervals(intervals: TimeInterval[]): TimeInterval[] {
       merged.push([...item] as TimeInterval);
     }
   }
+  normalizedIntervalsCache.set(intervals, merged);
+  normalizedIntervalsCache.set(merged, merged);
   return merged;
 }
 
@@ -108,66 +141,39 @@ export function formatHumanDuration(totalMinutes: number): string {
   return `${h} ч ${m} мин`;
 }
 
-export function formatRussianDate(isoDate: string): string {
-  if (!isoDate) return '';
-  const [y, m, d] = isoDate.split('-').map(Number);
-  const date = new Date(Date.UTC(y, m - 1, d, 12, 0, 0));
-  return new Intl.DateTimeFormat('ru-RU', {
-    day: 'numeric',
-    month: 'long',
-    weekday: 'short',
-    timeZone: 'UTC',
-  }).format(date);
-}
-
 export function formatShortDate(isoDate: string): string {
   if (!isoDate) return '';
+  const cached = shortDateCache.get(isoDate);
+  if (cached !== undefined) return cached;
   const [y, m, d] = isoDate.split('-').map(Number);
-  const date = new Date(Date.UTC(y, m - 1, d, 12, 0, 0));
-  return new Intl.DateTimeFormat('ru-RU', {
-    day: 'numeric',
-    month: 'short',
-    timeZone: 'UTC',
-  }).format(date);
+  const formatted = SHORT_DATE_FMT.format(new Date(Date.UTC(y, m - 1, d, 12, 0, 0)));
+  if (shortDateCache.size > 64) shortDateCache.clear();
+  shortDateCache.set(isoDate, formatted);
+  return formatted;
 }
 
 export function formatSyncTime(isoTimestamp: string): string {
   if (!isoTimestamp) return '—';
   const date = new Date(isoTimestamp);
   if (Number.isNaN(date.getTime())) return '—';
-  return new Intl.DateTimeFormat('ru-RU', {
-    timeZone: KYIV_TZ,
-    hour: '2-digit',
-    minute: '2-digit',
-  }).format(date);
+  return SYNC_TIME_FMT.format(date);
 }
 
 export function formatSyncDateTime(isoTimestamp: string): string {
   if (!isoTimestamp) return '—';
   const date = new Date(isoTimestamp);
   if (Number.isNaN(date.getTime())) return '—';
-  const datePart = new Intl.DateTimeFormat('ru-RU', {
-    timeZone: KYIV_TZ,
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-  }).format(date);
-  const timePart = new Intl.DateTimeFormat('ru-RU', {
-    timeZone: KYIV_TZ,
-    hour: '2-digit',
-    minute: '2-digit',
-  }).format(date);
-  return `${datePart}, ${timePart}`;
+  return `${SYNC_DATE_FMT.format(date)}, ${SYNC_TIME_FMT.format(date)}`;
 }
 
-export interface DayStats {
+interface DayStats {
   outageMinutes: number;
   powerOnMinutes: number;
   intervalCount: number;
   availabilityPercent: number;
 }
 
-export function computeDayStats(intervals: TimeInterval[]): DayStats {
+function computeDayStats(intervals: TimeInterval[]): DayStats {
   const norm = normalizeIntervals(intervals);
   const outageMinutes = norm.reduce(
     (sum, [start, end]) => sum + (timeToMinutes(end) - timeToMinutes(start)),
@@ -186,11 +192,11 @@ export function computeDayStats(intervals: TimeInterval[]): DayStats {
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const MAX_HISTORY_DAYS = 90;
 
-export function isValidIsoDate(dateStr: string): boolean {
+function isValidIsoDate(dateStr: string): boolean {
   return ISO_DATE_RE.test(dateStr);
 }
 
-export function shiftIsoDate(isoDate: string, deltaDays: number): string {
+function shiftIsoDate(isoDate: string, deltaDays: number): string {
   const [y, m, d] = isoDate.split('-').map(Number);
   const dt = new Date(Date.UTC(y, m - 1, d + deltaDays, 12, 0, 0));
   const yy = dt.getUTCFullYear();
@@ -220,6 +226,16 @@ export function recordTodayStats(
   }
 
   const todayStats = computeDayStats(schedule.intervals.today);
+  const existing = history[schedule.todayDate];
+  if (
+    existing &&
+    existing.powerOnMinutes === todayStats.powerOnMinutes &&
+    existing.outageMinutes === todayStats.outageMinutes &&
+    existing.intervalCount === todayStats.intervalCount
+  ) {
+    return history;
+  }
+
   const record: DailyStatRecord = {
     date: schedule.todayDate,
     powerOnMinutes: todayStats.powerOnMinutes,
@@ -238,18 +254,26 @@ export function mergeStatsHistory(
   localHistory: StatsHistoryMap,
   serverHistory: StatsHistoryMap
 ): StatsHistoryMap {
+  let changed = false;
   const merged: StatsHistoryMap = { ...localHistory };
   for (const [dateKey, serverRec] of Object.entries(serverHistory)) {
     if (!isValidIsoDate(dateKey) || !serverRec) continue;
     const localRec = merged[dateKey];
-    if (!localRec || serverRec.updatedAt >= localRec.updatedAt) {
+    if (
+      !localRec ||
+      (serverRec.updatedAt > localRec.updatedAt &&
+        (serverRec.powerOnMinutes !== localRec.powerOnMinutes ||
+          serverRec.outageMinutes !== localRec.outageMinutes ||
+          serverRec.intervalCount !== localRec.intervalCount))
+    ) {
       merged[dateKey] = serverRec;
+      changed = true;
     }
   }
-  return pruneHistory(merged);
+  return changed ? pruneHistory(merged) : localHistory;
 }
 
-export interface PeriodStats {
+interface PeriodStats {
   period: StatsPeriod;
   powerOnMinutes: number;
   outageMinutes: number;
@@ -320,7 +344,7 @@ export function formatDaysCountLabel(days: number): string {
   return `За ${days} дней`;
 }
 
-export interface DayPowerInterval {
+interface DayPowerInterval {
   start: string;
   end: string;
   isPowerOn: boolean;
@@ -364,13 +388,10 @@ export function getDayPowerIntervals(intervals: TimeInterval[]): DayPowerInterva
   return result;
 }
 
-export interface HourlyBlock {
+interface HourlyBlock {
   hour: number;
-  shortLabel: string;
   rangeLabel: string;
   status: 'on' | 'off' | 'partial';
-  offMinutes: number;
-  onMinutes: number;
   firstHalfOffMinutes: number;
   secondHalfOffMinutes: number;
   segments: DayPowerInterval[];
@@ -442,11 +463,8 @@ export function getHourlyBlocks(intervals: TimeInterval[]): HourlyBlock[] {
     const pad = (n: number) => String(n).padStart(2, '0');
     blocks.push({
       hour: h,
-      shortLabel: `${pad(h)}–${pad(h + 1)}`,
       rangeLabel: `${pad(h)}:00 – ${pad(h + 1)}:00`,
       status,
-      offMinutes,
-      onMinutes: 60 - offMinutes,
       firstHalfOffMinutes,
       secondHalfOffMinutes,
       segments,
@@ -456,13 +474,9 @@ export function getHourlyBlocks(intervals: TimeInterval[]): HourlyBlock[] {
   return blocks;
 }
 
-export interface TimelineInspection {
-  minutesOfDay: number;
-  timeLabel: string;
+interface TimelineInspection {
   isPowerOn: boolean;
   currentWindowLabel: string;
-  nextChangeLabel: string;
-  minutesUntilChange: number | null;
 }
 
 export function inspectTimePoint(
@@ -477,50 +491,39 @@ export function inspectTimePoint(
     const e = timeToMinutes(endStr);
     if (m >= s && m < e) {
       return {
-        minutesOfDay: m,
-        timeLabel: minutesToTime(m),
         isPowerOn: false,
         currentWindowLabel: `${startStr} – ${endStr}`,
-        nextChangeLabel: `Включение в ${endStr}`,
-        minutesUntilChange: e - m,
       };
     }
   }
 
-  // Power is ON at minute m: find surrounding ON window
   let prevEnd = 0;
-  let nextStart: number | null = null;
   let nextStartLabel = '24:00';
+  let foundNext = false;
 
   for (const [startStr, endStr] of norm) {
     const s = timeToMinutes(startStr);
     const e = timeToMinutes(endStr);
     if (e <= m) {
       prevEnd = e;
-    } else if (s > m && nextStart === null) {
-      nextStart = s;
+    } else if (s > m && !foundNext) {
+      foundNext = true;
       nextStartLabel = startStr;
     }
   }
 
   return {
-    minutesOfDay: m,
-    timeLabel: minutesToTime(m),
     isPowerOn: true,
     currentWindowLabel: `${minutesToTime(prevEnd)} – ${nextStartLabel}`,
-    nextChangeLabel:
-      nextStart !== null
-        ? `Отключение в ${minutesToTime(nextStart)}`
-        : 'До конца суток без отключений',
-    minutesUntilChange: nextStart !== null ? nextStart - m : null,
   };
 }
 
-export interface PowerStateSummary {
+interface PowerStateSummary {
   isPowerOn: boolean;
   currentWindow: { start: string; end: string; isTomorrowEnd?: boolean } | null;
+  currentWindowStartSec: number;
+  currentWindowEndSec: number;
   secondsToNextChange: number | null;
-  progressPercent: number;
   nextOutage: {
     start: string;
     end: string;
@@ -537,7 +540,6 @@ export interface PowerStateSummary {
     durationMinutes: number;
   } | null;
   todayStats: DayStats;
-  tomorrowStats: DayStats;
 }
 
 export function computePowerState(
@@ -550,10 +552,7 @@ export function computePowerState(
     : [];
 
   const nowSec = kyivNow.secondsOfDay;
-  const nowMin = kyivNow.minutesOfDay;
-
   const todayStats = computeDayStats(todayNorm);
-  const tomorrowStats = computeDayStats(tomorrowNorm);
 
   // Check if currently inside an outage interval today
   let activeOutage: TimeInterval | null = null;
@@ -581,8 +580,6 @@ export function computePowerState(
     }
 
     const secondsToRestore = Math.max(0, totalEndSec - nowSec);
-    const totalDurationSec = Math.max(1, totalEndSec - sSec);
-    const progressPercent = Math.min(100, Math.max(0, ((nowSec - sSec) / totalDurationSec) * 100));
 
     // Find next outage AFTER this active one
     let nextOutage: PowerStateSummary['nextOutage'] = null;
@@ -630,8 +627,9 @@ export function computePowerState(
         end: restoreTime,
         isTomorrowEnd: restoreIsTomorrow,
       },
+      currentWindowStartSec: sSec,
+      currentWindowEndSec: totalEndSec,
       secondsToNextChange: secondsToRestore,
-      progressPercent,
       nextOutage,
       nextRestore: {
         time: restoreTime,
@@ -642,7 +640,6 @@ export function computePowerState(
         durationMinutes: Math.max(0, restoreEndAbsMin - restoreStartAbsMin),
       },
       todayStats,
-      tomorrowStats,
     };
   }
 
@@ -726,23 +723,15 @@ export function computePowerState(
     };
   }
 
-  let progressPercent = 0;
   let currentWindowEnd = '24:00';
+  let currentWindowEndSec = 86400;
   let isTomorrowEnd = false;
   if (nextOutage) {
-    const targetSec =
+    currentWindowEndSec =
       (nextOutage.isTomorrow ? 86400 : 0) + timeToMinutes(nextOutage.start) * 60;
-    const span = Math.max(1, targetSec - prevEndSec);
-    progressPercent = Math.min(100, Math.max(0, ((nowSec - prevEndSec) / span) * 100));
     currentWindowEnd = nextOutage.start;
     isTomorrowEnd = nextOutage.isTomorrow;
-  } else {
-    const span = Math.max(1, 86400 - prevEndSec);
-    progressPercent = Math.min(100, Math.max(0, ((nowSec - prevEndSec) / span) * 100));
   }
-
-  // Suppress unused variable warning for nowMin while keeping reference clear
-  void nowMin;
 
   return {
     isPowerOn: true,
@@ -751,11 +740,11 @@ export function computePowerState(
       end: currentWindowEnd,
       isTomorrowEnd,
     },
+    currentWindowStartSec: prevEndSec,
+    currentWindowEndSec,
     secondsToNextChange: nextOutage ? nextOutage.secondsUntil : null,
-    progressPercent,
     nextOutage,
     nextRestore,
     todayStats,
-    tomorrowStats,
   };
 }

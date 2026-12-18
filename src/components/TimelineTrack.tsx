@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import type { TimeInterval } from '../types/schedule';
 import { normalizeIntervals, timeToMinutes } from '../utils/scheduleEngine';
 
@@ -10,142 +10,145 @@ interface TimelineTrackProps {
   compact?: boolean;
 }
 
-interface HourSplitState {
-  mode: 'on' | 'off' | 'top-off' | 'bottom-off';
+type HourMode = 'on' | 'off' | 'top-off' | 'bottom-off';
+
+const HOURS = Array.from({ length: 24 }, (_, i) => i);
+const HOUR_LABELS = HOURS.map(
+  (h) => `${String(h).padStart(2, '0')}:00 – ${String(h + 1).padStart(2, '0')}:00`
+);
+
+function getArrowColorClass(mode: HourMode, minutes: number): string {
+  if (mode === 'on') return 'text-power-on';
+  if (mode === 'off') return 'text-power-off';
+  const inFirstHalf = minutes % 60 < 30;
+  if (mode === 'top-off') {
+    return inFirstHalf ? 'text-power-off' : 'text-power-on';
+  }
+  return inFirstHalf ? 'text-power-on' : 'text-power-off';
 }
 
-export const TimelineTrack: React.FC<TimelineTrackProps> = ({
-  intervals,
-  currentMinutes = null,
-  selectedHour = null,
-  onSelectHour,
-  compact = false,
-}) => {
-  const norm = normalizeIntervals(intervals);
+export const TimelineTrack = React.memo<TimelineTrackProps>(
+  ({
+    intervals,
+    currentMinutes = null,
+    selectedHour = null,
+    onSelectHour,
+    compact = false,
+  }) => {
+    const hourModes = useMemo<HourMode[]>(() => {
+      const norm = normalizeIntervals(intervals);
+      const ranges = norm.map(([s, e]) => [timeToMinutes(s), timeToMinutes(e)] as const);
 
-  const getHourState = (hour: number): HourSplitState => {
-    const hStart = hour * 60;
-    const hMid = hStart + 30;
-    const hEnd = hStart + 60;
+      return HOURS.map((hour) => {
+        const hStart = hour * 60;
+        const hMid = hStart + 30;
+        const hEnd = hStart + 60;
+        let firstHalfOff = 0;
+        let secondHalfOff = 0;
 
-    let firstHalfOff = 0;
-    let secondHalfOff = 0;
+        for (const [iStart, iEnd] of ranges) {
+          if (iEnd <= hStart) continue;
+          if (iStart >= hEnd) break;
+          const o1 = Math.min(hMid, iEnd) - Math.max(hStart, iStart);
+          if (o1 > 0) firstHalfOff += o1;
+          const o2 = Math.min(hEnd, iEnd) - Math.max(hMid, iStart);
+          if (o2 > 0) secondHalfOff += o2;
+        }
 
-    for (const [startStr, endStr] of norm) {
-      const iStart = timeToMinutes(startStr);
-      const iEnd = timeToMinutes(endStr);
+        const totalOff = firstHalfOff + secondHalfOff;
+        if (totalOff === 0) return 'on';
+        if (totalOff >= 60) return 'off';
+        return firstHalfOff >= secondHalfOff ? 'top-off' : 'bottom-off';
+      });
+    }, [intervals]);
 
-      const o1Start = Math.max(hStart, iStart);
-      const o1End = Math.min(hMid, iEnd);
-      if (o1End > o1Start) firstHalfOff += o1End - o1Start;
+    const isInteractive = Boolean(onSelectHour);
+    const trackHeight = compact ? 'h-6' : 'h-11';
+    const radiusClass = compact ? 'rounded-[2px]' : 'rounded-[3px] sm:rounded-[5px]';
+    const currentHour =
+      currentMinutes !== null
+        ? Math.max(0, Math.min(23, Math.floor(currentMinutes / 60)))
+        : null;
 
-      const o2Start = Math.max(hMid, iStart);
-      const o2End = Math.min(hEnd, iEnd);
-      if (o2End > o2Start) secondHalfOff += o2End - o2Start;
-    }
+    return (
+      <div className="select-none pt-2.5">
+        <div
+          className={`relative flex items-stretch venergo-track-enter ${
+            compact ? 'gap-[3px]' : 'gap-1 sm:gap-1.5'
+          } ${trackHeight}`}
+        >
+          {HOURS.map((hour) => {
+            const mode = hourModes[hour];
+            const isNowHour = currentHour === hour;
+            const isSelected = isInteractive && selectedHour === hour;
 
-    const totalOff = firstHalfOff + secondHalfOff;
-    if (totalOff === 0) return { mode: 'on' };
-    if (totalOff >= 60) return { mode: 'off' };
-    return firstHalfOff >= secondHalfOff ? { mode: 'top-off' } : { mode: 'bottom-off' };
-  };
+            const barContent = (
+              <div className={`w-full h-full overflow-hidden ${radiusClass}`}>
+                {mode === 'on' && <div className="w-full h-full bg-power-on" />}
+                {mode === 'off' && <div className="w-full h-full bg-power-off" />}
+                {mode === 'top-off' && (
+                  <div className="w-full h-full flex flex-col">
+                    <div className="h-1/2 w-full bg-power-off" />
+                    <div className="h-1/2 w-full bg-power-on" />
+                  </div>
+                )}
+                {mode === 'bottom-off' && (
+                  <div className="w-full h-full flex flex-col">
+                    <div className="h-1/2 w-full bg-power-on" />
+                    <div className="h-1/2 w-full bg-power-off" />
+                  </div>
+                )}
+              </div>
+            );
 
-  const getArrowColorClass = (state: HourSplitState): string => {
-    if (state.mode === 'on') return 'text-power-on';
-    if (state.mode === 'off') return 'text-power-off';
-    if (currentMinutes !== null) {
-      const inFirstHalf = currentMinutes % 60 < 30;
-      if (state.mode === 'top-off') {
-        return inFirstHalf ? 'text-power-off' : 'text-power-on';
-      }
-      return inFirstHalf ? 'text-power-on' : 'text-power-off';
-    }
-    return 'text-power-possible';
-  };
+            const arrowIndicator =
+              isNowHour && currentMinutes !== null ? (
+                <span
+                  aria-hidden="true"
+                  className={`absolute left-1/2 -translate-x-1/2 pointer-events-none ${getArrowColorClass(
+                    mode,
+                    currentMinutes
+                  )} ${compact ? '-top-2.5 w-2 h-1.5' : '-top-3.5 w-2.5 h-1.5'}`}
+                >
+                  <svg
+                    viewBox="0 0 10 6"
+                    className="block w-full h-full fill-current icon-arrow-bob"
+                  >
+                    <path d="M5 6L0 0h10L5 6z" />
+                  </svg>
+                </span>
+              ) : null;
 
-  const isInteractive = Boolean(onSelectHour);
-  const trackHeight = compact ? 'h-6' : isInteractive ? 'h-11' : 'h-8';
-  const currentHour =
-    currentMinutes !== null ? Math.max(0, Math.min(23, Math.floor(currentMinutes / 60))) : null;
+            if (isInteractive && onSelectHour) {
+              return (
+                <button
+                  key={hour}
+                  type="button"
+                  onClick={() => onSelectHour(hour)}
+                  title={HOUR_LABELS[hour]}
+                  aria-label={HOUR_LABELS[hour]}
+                  aria-pressed={isSelected}
+                  className={`relative flex-1 min-w-0 h-full p-0 border-0 bg-transparent cursor-pointer focus-visible:outline-none transition-[translate,scale,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-y-95 ${radiusClass} ${
+                    isSelected
+                      ? 'z-20 -translate-y-1.5 shadow-md'
+                      : 'translate-y-0 hover:-translate-y-0.5'
+                  }`}
+                >
+                  {arrowIndicator}
+                  {barContent}
+                </button>
+              );
+            }
 
-  return (
-    <div className={`select-none ${compact ? 'pt-2.5' : 'pt-2.5'}`}>
-      {/* 24 Hourly Bars: 1 strip = 1 hour; half-hour outages split horizontally top/bottom */}
-      <div
-        className={`relative flex items-stretch ${
-          compact ? 'gap-[3px]' : 'gap-1 sm:gap-1.5'
-        } ${trackHeight}`}
-      >
-        {Array.from({ length: 24 }).map((_, hour) => {
-          const state = getHourState(hour);
-          const isNowHour = currentHour === hour;
-          const isSelected = isInteractive && selectedHour === hour;
-          const radiusClass = compact ? 'rounded-[2px]' : 'rounded-[3px] sm:rounded-[5px]';
-          const pad = (n: number) => String(n).padStart(2, '0');
-          const hourLabel = `${pad(hour)}:00 – ${pad(hour + 1)}:00`;
-
-          const barContent = (
-            <div className={`w-full h-full overflow-hidden ${radiusClass}`}>
-              {state.mode === 'on' && (
-                <div className="w-full h-full bg-power-on" />
-              )}
-              {state.mode === 'off' && <div className="w-full h-full bg-power-off" />}
-              {state.mode === 'top-off' && (
-                <div className="w-full h-full flex flex-col">
-                  <div className="h-1/2 w-full bg-power-off" />
-                  <div className="h-1/2 w-full bg-power-on" />
-                </div>
-              )}
-              {state.mode === 'bottom-off' && (
-                <div className="w-full h-full flex flex-col">
-                  <div className="h-1/2 w-full bg-power-on" />
-                  <div className="h-1/2 w-full bg-power-off" />
-                </div>
-              )}
-            </div>
-          );
-
-          const arrowIndicator = isNowHour ? (
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 10 6"
-              className={`absolute left-1/2 -translate-x-1/2 pointer-events-none fill-current ${getArrowColorClass(
-                state
-              )} ${compact ? '-top-2.5 w-2 h-1.5' : '-top-3.5 w-2.5 h-1.5'}`}
-            >
-              <path d="M5 6L0 0h10L5 6z" />
-            </svg>
-          ) : null;
-
-          if (isInteractive && onSelectHour) {
             return (
-              <button
-                key={hour}
-                type="button"
-                onClick={() => onSelectHour(hour)}
-                title={hourLabel}
-                aria-label={hourLabel}
-                aria-pressed={isSelected}
-                className={`relative flex-1 min-w-0 h-full p-0 border-0 bg-transparent cursor-pointer transition-all duration-200 focus-visible:outline-none ${radiusClass} ${
-                  isSelected
-                    ? '-translate-y-1.5 z-20 drop-shadow-md'
-                    : 'hover:-translate-y-0.5'
-                }`}
-              >
+              <div key={hour} className={`relative flex-1 min-w-0 h-full ${radiusClass}`}>
                 {arrowIndicator}
                 {barContent}
-              </button>
+              </div>
             );
-          }
-
-          return (
-            <div key={hour} className={`relative flex-1 min-w-0 h-full ${radiusClass}`}>
-              {arrowIndicator}
-              {barContent}
-            </div>
-          );
-        })}
+          })}
+        </div>
       </div>
-    </div>
-  );
-};
+    );
+  }
+);

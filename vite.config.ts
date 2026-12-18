@@ -17,6 +17,7 @@ export default defineConfig(() => {
           'apple-touch-icon.png',
           'pwa-192x192.png',
           'pwa-512x512.png',
+          'pwa-maskable-192x192.png',
           'pwa-maskable-512x512.png',
           'sw-widgets.js',
           'widgets/status-template.json',
@@ -34,19 +35,25 @@ export default defineConfig(() => {
           scope: '/',
           icons: [
             {
-              src: '/pwa-192x192.png',
+              src: '/pwa-192x192.png?v=2',
               sizes: '192x192',
               type: 'image/png',
               purpose: 'any',
             },
             {
-              src: '/pwa-512x512.png',
+              src: '/pwa-512x512.png?v=2',
               sizes: '512x512',
               type: 'image/png',
               purpose: 'any',
             },
             {
-              src: '/pwa-maskable-512x512.png',
+              src: '/pwa-maskable-192x192.png?v=2',
+              sizes: '192x192',
+              type: 'image/png',
+              purpose: 'maskable',
+            },
+            {
+              src: '/pwa-maskable-512x512.png?v=2',
               sizes: '512x512',
               type: 'image/png',
               purpose: 'maskable',
@@ -58,21 +65,21 @@ export default defineConfig(() => {
               short_name: 'Обзор',
               description: 'Текущий статус света и таймер',
               url: '/?page=overview',
-              icons: [{src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png'}],
+              icons: [{src: '/pwa-192x192.png?v=2', sizes: '192x192', type: 'image/png'}],
             },
             {
               name: 'График на сегодня',
               short_name: 'График',
-              description: 'Почасовая шкала и блоки',
+              description: 'Шкала и блоки',
               url: '/?page=schedule',
-              icons: [{src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png'}],
+              icons: [{src: '/pwa-192x192.png?v=2', sizes: '192x192', type: 'image/png'}],
             },
             {
               name: 'Мини-виджет',
               short_name: 'Виджет',
               description: 'Компактный виджет состояния света',
               url: '/?embed=1&widget=status',
-              icons: [{src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png'}],
+              icons: [{src: '/pwa-192x192.png?v=2', sizes: '192x192', type: 'image/png'}],
             },
           ],
           widgets: [
@@ -86,8 +93,8 @@ export default defineConfig(() => {
               type: 'application/json',
               update: 900,
               multiple: false,
-              icons: [{src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png'}],
-              screenshots: [{src: '/pwa-512x512.png', sizes: '512x512', type: 'image/png', label: 'Статус света Venergo 6.1'}],
+              icons: [{src: '/pwa-192x192.png?v=2', sizes: '192x192', type: 'image/png'}],
+              screenshots: [{src: '/pwa-512x512.png?v=2', sizes: '512x512', type: 'image/png', label: 'Статус света Venergo 6.1'}],
             },
             {
               name: 'График на сегодня 6.1',
@@ -99,14 +106,15 @@ export default defineConfig(() => {
               type: 'application/json',
               update: 900,
               multiple: false,
-              icons: [{src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png'}],
-              screenshots: [{src: '/pwa-512x512.png', sizes: '512x512', type: 'image/png', label: 'График отключений Venergo 6.1'}],
+              icons: [{src: '/pwa-192x192.png?v=2', sizes: '192x192', type: 'image/png'}],
+              screenshots: [{src: '/pwa-512x512.png?v=2', sizes: '512x512', type: 'image/png', label: 'График отключений Venergo 6.1'}],
             },
           ],
         } as Record<string, unknown>,
         workbox: {
           importScripts: ['/sw-widgets.js'],
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2,json}'],
+          ignoreURLParametersMatching: [/^v$/],
           navigateFallback: '/index.html',
           navigateFallbackDenylist: [/^\/api\//, /^\/widgets\//],
           runtimeCaching: [
@@ -114,7 +122,7 @@ export default defineConfig(() => {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
               handler: 'CacheFirst',
               options: {
-                cacheName: 'google-fonts-cache-v2',
+                cacheName: 'google-fonts-cache-v3',
                 expiration: {
                   maxEntries: 10,
                   maxAgeSeconds: 60 * 60 * 24 * 365,
@@ -128,7 +136,7 @@ export default defineConfig(() => {
               urlPattern: /^https:\/\/fonts\.gstatic\.com\/.*/i,
               handler: 'CacheFirst',
               options: {
-                cacheName: 'gstatic-fonts-cache-v2',
+                cacheName: 'gstatic-fonts-cache-v3',
                 expiration: {
                   maxEntries: 30,
                   maxAgeSeconds: 60 * 60 * 24 * 365,

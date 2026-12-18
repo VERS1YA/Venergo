@@ -6,6 +6,10 @@
   --font-mono: 'Open Sans', system-ui, -apple-system, sans-serif;
   --font-serif: initial;
   --font-display: 'Open Sans', system-ui, -apple-system, sans-serif;
+  --text-sm: 14px;
+  --text-sm--line-height: 20px;
+  --text-xl: 20px;
+  --text-xl--line-height: 25px;
 }
 
 @theme inline {
@@ -26,7 +30,6 @@
   --color-power-on: var(--power-on);
   --color-power-off: var(--power-off);
   --color-power-warn: var(--power-warn);
-  --color-power-possible: var(--power-possible);
 }
 
 @layer base {
@@ -44,7 +47,7 @@
 
     --ink: #3D281E;
     --ink-secondary: #5A4234;
-    --ink-muted: #6E5444;
+    --ink-muted: #60483A;
 
     --accent: #3D281E;
     --accent-hover: #4A3225;
@@ -53,7 +56,6 @@
     --power-on: #15803d;
     --power-off: #b91c1c;
     --power-warn: #b45309;
-    --power-possible: #c2410c;
   }
 
   .dark {
@@ -70,7 +72,7 @@
 
     --ink: #FFFFFF;
     --ink-secondary: #D4D4D8;
-    --ink-muted: #A1A1AA;
+    --ink-muted: #B0B0B8;
 
     --accent: #FFFFFF;
     --accent-hover: #E4E4E7;
@@ -79,19 +81,566 @@
     --power-on: #22c55e;
     --power-off: #ef4444;
     --power-warn: #f59e0b;
-    --power-possible: #f97316;
   }
 
   html, :host {
     font-family: var(--font-sans);
+    font-size: 16px;
+    font-synthesis: none;
+    font-optical-sizing: none;
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
+    touch-action: manipulation;
   }
 
   body {
     font-family: var(--font-sans);
     font-size: 14px;
-    line-height: 1.5;
+    line-height: 20px;
     font-weight: 400;
+    font-style: normal;
+    font-stretch: 100%;
+    letter-spacing: 0;
+    font-variant-numeric: lining-nums;
+    transition: background-color 220ms ease, color 220ms ease;
+  }
+
+  html.venergo-paused *,
+  html.venergo-paused *::before,
+  html.venergo-paused *::after {
+    animation-play-state: paused !important;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      transition-duration: 0.01ms !important;
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      animation-name: none !important;
+    }
+
+    .venergo-digit-exit {
+      display: none !important;
+    }
+  }
+}
+
+@keyframes venergo-clock-hand {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes venergo-zap-pulse {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(0.91);
+    opacity: 0.78;
+  }
+}
+
+@keyframes venergo-dim-breath {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.68;
+  }
+}
+
+@keyframes venergo-power-pin {
+  0%, 66%, 100% {
+    transform: translateY(0);
+  }
+  83% {
+    transform: translateY(1.1px);
+  }
+}
+
+@keyframes venergo-pie-slice {
+  0%, 26%, 76%, 100% {
+    transform: translate(0, 0);
+  }
+  44%, 58% {
+    transform: translate(1.2px, -1.2px);
+  }
+}
+
+@keyframes venergo-bar-left {
+  0%, 100% {
+    transform: translateY(8px);
+  }
+  50% {
+    transform: translateY(2px);
+  }
+}
+
+@keyframes venergo-bar-mid {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(6.5px);
+  }
+}
+
+@keyframes venergo-bar-right {
+  0%, 100% {
+    transform: translateY(3.5px);
+  }
+  50% {
+    transform: translateY(8.5px);
+  }
+}
+
+@keyframes venergo-grid-cell {
+  0%, 28%, 100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  14% {
+    transform: scale(0.93);
+    opacity: 0.48;
+  }
+}
+
+@keyframes venergo-bell-dome {
+  0%, 34%, 100% {
+    transform: rotate(0deg);
+  }
+  6% {
+    transform: rotate(11deg);
+  }
+  12% {
+    transform: rotate(-9deg);
+  }
+  18% {
+    transform: rotate(6deg);
+  }
+  24% {
+    transform: rotate(-3deg);
+  }
+  29% {
+    transform: rotate(1.5deg);
+  }
+}
+
+@keyframes venergo-bell-clapper {
+  0%, 36%, 100% {
+    transform: rotate(0deg);
+  }
+  8% {
+    transform: rotate(14deg);
+  }
+  14% {
+    transform: rotate(-12deg);
+  }
+  20% {
+    transform: rotate(8deg);
+  }
+  26% {
+    transform: rotate(-4deg);
+  }
+  31% {
+    transform: rotate(2deg);
+  }
+}
+
+@keyframes venergo-refresh-step {
+  0% {
+    transform: rotate(0deg);
+  }
+  28%, 100% {
+    transform: rotate(180deg);
+  }
+}
+
+@keyframes venergo-moon-sway {
+  0%, 100% {
+    transform: rotate(-6deg);
+  }
+  50% {
+    transform: rotate(6deg);
+  }
+}
+
+@keyframes venergo-widget-tl {
+  0%, 38%, 100% {
+    transform: translate(0, 0);
+  }
+  19% {
+    transform: translate(-0.85px, -0.85px);
+  }
+}
+
+@keyframes venergo-widget-tr {
+  0%, 50%, 88%, 100% {
+    transform: translate(0, 0);
+  }
+  69% {
+    transform: translate(0.85px, -0.85px);
+  }
+}
+
+@keyframes venergo-widget-br {
+  0%, 38%, 100% {
+    transform: translate(0, 0);
+  }
+  19% {
+    transform: translate(0.85px, 0.85px);
+  }
+}
+
+@keyframes venergo-widget-bl {
+  0%, 50%, 88%, 100% {
+    transform: translate(0, 0);
+  }
+  69% {
+    transform: translate(-0.85px, 0.85px);
+  }
+}
+
+@keyframes venergo-alert-mark {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+@keyframes venergo-arrow-bob {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, 2px, 0);
+  }
+}
+
+@keyframes venergo-page-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes venergo-banner-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -6px, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes venergo-section-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes venergo-fade-up {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 4px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes venergo-icon-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.75) rotate(-18deg);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+@keyframes venergo-popover-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -4px, 0) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes venergo-digit-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 40%, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes venergo-digit-exit {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, -40%, 0);
+  }
+}
+
+@keyframes venergo-track-enter {
+  from {
+    opacity: 0.2;
+    transform: scaleY(0.35);
+  }
+  to {
+    opacity: 1;
+    transform: scaleY(1);
+  }
+}
+
+@keyframes venergo-day-next {
+  from {
+    opacity: 0;
+    transform: translate3d(8px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes venergo-day-prev {
+  from {
+    opacity: 0;
+    transform: translate3d(-8px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@layer components {
+  .icon-clock-minute {
+    transform-box: view-box;
+    transform-origin: 12px 12px;
+    animation: venergo-clock-hand 8s linear infinite;
+  }
+
+  .icon-clock-hour {
+    transform-box: view-box;
+    transform-origin: 12px 12px;
+    animation: venergo-clock-hand 96s linear infinite;
+  }
+
+  .icon-zap-pulse {
+    transform-origin: center;
+    will-change: transform, opacity;
+    animation: venergo-zap-pulse 3s ease-in-out infinite;
+  }
+
+  .icon-dim-breath {
+    will-change: opacity;
+    animation: venergo-dim-breath 3.8s ease-in-out infinite;
+  }
+
+  .icon-power-pin {
+    animation: venergo-power-pin 3.6s ease-in-out infinite;
+  }
+
+  .icon-pie-slice {
+    animation: venergo-pie-slice 4s ease-in-out infinite;
+  }
+
+  .icon-bar-left {
+    animation: venergo-bar-left 3.2s ease-in-out infinite;
+  }
+
+  .icon-bar-mid {
+    animation: venergo-bar-mid 3.2s ease-in-out -0.9s infinite;
+  }
+
+  .icon-bar-right {
+    animation: venergo-bar-right 3.2s ease-in-out -1.9s infinite;
+  }
+
+  .icon-grid-cell {
+    transform-box: view-box;
+    animation: venergo-grid-cell 3.2s ease-in-out infinite;
+  }
+
+  .icon-grid-cell-tl {
+    transform-origin: 6.5px 6.5px;
+    animation-delay: 0s;
+  }
+
+  .icon-grid-cell-tr {
+    transform-origin: 17.5px 6.5px;
+    animation-delay: 0.8s;
+  }
+
+  .icon-grid-cell-br {
+    transform-origin: 17.5px 17.5px;
+    animation-delay: 1.6s;
+  }
+
+  .icon-grid-cell-bl {
+    transform-origin: 6.5px 17.5px;
+    animation-delay: 2.4s;
+  }
+
+  .icon-bell-dome {
+    transform-box: view-box;
+    transform-origin: 12px 3px;
+    transition: transform 200ms ease;
+  }
+
+  .icon-bell-dome-active {
+    animation: venergo-bell-dome 4.2s ease-in-out infinite;
+  }
+
+  .icon-bell-clapper {
+    transform-box: view-box;
+    transform-origin: 12px 4px;
+    transition: transform 200ms ease;
+  }
+
+  .icon-bell-clapper-active {
+    animation: venergo-bell-clapper 4.2s ease-in-out infinite;
+  }
+
+  .icon-refresh-rotor {
+    transform-origin: center;
+    will-change: transform;
+  }
+
+  .icon-refresh-rotor-active {
+    animation: venergo-refresh-step 4.2s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+  }
+
+  .icon-sun-rays {
+    transform-box: view-box;
+    transform-origin: 12px 12px;
+    animation: venergo-clock-hand 24s linear infinite;
+  }
+
+  .icon-moon-sway {
+    transform-origin: center;
+    will-change: transform;
+    animation: venergo-moon-sway 4.4s ease-in-out infinite;
+  }
+
+  .icon-widget-tl {
+    animation: venergo-widget-tl 4.4s ease-in-out infinite;
+  }
+
+  .icon-widget-tr {
+    animation: venergo-widget-tr 4.4s ease-in-out infinite;
+  }
+
+  .icon-widget-br {
+    animation: venergo-widget-br 4.4s ease-in-out infinite;
+  }
+
+  .icon-widget-bl {
+    animation: venergo-widget-bl 4.4s ease-in-out infinite;
+  }
+
+  .icon-alert-mark {
+    animation: venergo-alert-mark 2.6s ease-in-out infinite;
+  }
+
+  .icon-arrow-bob {
+    animation: venergo-arrow-bob 1.8s ease-in-out infinite;
+  }
+
+  .venergo-icon-box {
+    contain: layout style paint;
+  }
+
+  .venergo-page-enter {
+    animation: venergo-page-enter 160ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .venergo-banner-enter {
+    animation: venergo-banner-enter 160ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .venergo-section-enter {
+    animation: venergo-section-enter 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .venergo-delay-1 {
+    animation-delay: 25ms;
+  }
+
+  .venergo-delay-2 {
+    animation-delay: 50ms;
+  }
+
+  .venergo-delay-3 {
+    animation-delay: 75ms;
+  }
+
+  .venergo-delay-4 {
+    animation-delay: 100ms;
+  }
+
+  .venergo-fade-up {
+    animation: venergo-fade-up 160ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .venergo-icon-pop {
+    animation: venergo-icon-pop 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .venergo-popover-enter {
+    animation: venergo-popover-enter 140ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .venergo-digit-enter {
+    animation: venergo-digit-enter 150ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .venergo-digit-exit {
+    animation: venergo-digit-exit 150ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .venergo-track-enter {
+    transform-origin: bottom;
+    animation: venergo-track-enter 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .venergo-day-next {
+    animation: venergo-day-next 170ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .venergo-day-prev {
+    animation: venergo-day-prev 170ms cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 }

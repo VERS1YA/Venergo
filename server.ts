@@ -51,10 +51,17 @@ type StatsHistoryMap = Record<string, DailyStatRecord>;
 
 let tokenCache: TokenCache | null = null;
 let scheduleCache: ScheduleCache | null = null;
+let inFlightSchedule: Promise<KolybudeSchedulePayload> | null = null;
 const SCHEDULE_CACHE_TTL_MS = 60_000;
 const STATS_FILE_PATH = path.resolve(__dirname, 'data', 'stats-history.json');
 const MAX_HISTORY_DAYS = 90;
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const KYIV_TIME_FMT = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Europe/Kyiv',
+  hour: '2-digit',
+  minute: '2-digit',
+  hour12: false,
+});
 
 function parseTimeMinutes(hhmm: string): number {
   const [hStr, mStr] = hhmm.split(':');
@@ -231,44 +238,53 @@ async function fetchVinnytsiaSchedule(forceRefresh = false): Promise<KolybudeSch
     return scheduleCache.data;
   }
 
-  let token = await getPartnerAccessToken(false);
-  let res = await fetch(`${KOLIBUDE_BASE_URL}/api/partners/v1/schedules/${TARGET_REGION}`, {
-    headers: {
-      Authorization: `Bearer ${token}`,
-      Accept: 'application/json',
-    },
-    signal: AbortSignal.timeout(10_000),
-  });
+  if (inFlightSchedule) {
+    return inFlightSchedule;
+  }
 
-  if (res.status === 401) {
-    token = await getPartnerAccessToken(true);
-    res = await fetch(`${KOLIBUDE_BASE_URL}/api/partners/v1/schedules/${TARGET_REGION}`, {
+  inFlightSchedule = (async () => {
+    let token = await getPartnerAccessToken(false);
+    let res = await fetch(`${KOLIBUDE_BASE_URL}/api/partners/v1/schedules/${TARGET_REGION}`, {
       headers: {
         Authorization: `Bearer ${token}`,
         Accept: 'application/json',
       },
       signal: AbortSignal.timeout(10_000),
     });
-  }
 
-  if (!res.ok) {
-    const errText = await res.text().catch(() => '');
-    throw new Error(`API_ERROR_${res.status}: ${errText.slice(0, 200)}`);
-  }
+    if (res.status === 401) {
+      token = await getPartnerAccessToken(true);
+      res = await fetch(`${KOLIBUDE_BASE_URL}/api/partners/v1/schedules/${TARGET_REGION}`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          Accept: 'application/json',
+        },
+        signal: AbortSignal.timeout(10_000),
+      });
+    }
 
-  const data = (await res.json()) as KolybudeSchedulePayload;
-  scheduleCache = {
-    data,
-    cachedAtMs: now,
-  };
-  recordStatsFromPayload(data);
-  return data;
+    if (!res.ok) {
+      const errText = await res.text().catch(() => '');
+      throw new Error(`API_ERROR_${res.status}: ${errText.slice(0, 200)}`);
+    }
+
+    const data = (await res.json()) as KolybudeSchedulePayload;
+    scheduleCache = {
+      data,
+      cachedAtMs: Date.now(),
+    };
+    recordStatsFromPayload(data);
+    return data;
+  })().finally(() => {
+    inFlightSchedule = null;
+  });
+
+  return inFlightSchedule;
 }
 
 async function startServer() {
   const app = express();
   app.disable('x-powered-by');
-  app.use(express.json());
 
   app.get('/api/health', (_req: Request, res: Response) => {
     const creds = getCredentials();
@@ -334,12 +350,7 @@ async function startServer() {
   });
 
   const getKyivMinutes = () => {
-    const parts = new Intl.DateTimeFormat('en-CA', {
-      timeZone: 'Europe/Kyiv',
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: false,
-    }).formatToParts(new Date());
+    const parts = KYIV_TIME_FMT.formatToParts(new Date());
     const map: Record<string, string> = {};
     for (const p of parts) map[p.type] = p.value;
     const h = Number(map.hour === '24' ? '0' : map.hour);
@@ -348,11 +359,6 @@ async function startServer() {
       minutesOfDay: h * 60 + m,
       hhmm: `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`,
     };
-  };
-
-  const toMin = (hhmm: string) => {
-    const [h, m] = hhmm.split(':').map(Number);
-    return h * 60 + m;
   };
 
   app.get('/api/widget-data', async (req: Request, res: Response) => {
@@ -390,8 +396,8 @@ async function startServer() {
       let outageMinutes = 0;
 
       for (const item of todayList) {
-        const s = toMin(item[0]);
-        const e = toMin(item[1]);
+        const s = parseTimeMinutes(item[0]);
+        const e = parseTimeMinutes(item[1]);
         outageMinutes += Math.max(0, e - s);
         if (minutesOfDay >= s && minutesOfDay < e) {
           activeOutage = item;
@@ -479,10 +485,30 @@ async function startServer() {
     app.use(vite.middlewares);
   } else {
     const distPath = path.resolve(__dirname, 'dist');
-    app.use(express.static(distPath));
+    const noCacheFiles = new Set([
+      '/index.html',
+      '/sw.js',
+      '/registerSW.js',
+      '/manifest.webmanifest',
+    ]);
+    app.use(
+      express.static(distPath, {
+        setHeaders: (res, filePath) => {
+          const rel = '/' + path.relative(distPath, filePath).replace(/\\/g, '/');
+          if (noCacheFiles.has(rel)) {
+            res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+          } else if (rel.startsWith('/assets/')) {
+            res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+          } else if (rel.endsWith('.png') || rel.endsWith('.json')) {
+            res.setHeader('Cache-Control', 'public, max-age=86400');
+          }
+        },
+      })
+    );
     app.get('*', (_req: Request, res: Response) => {
       const indexHtml = path.join(distPath, 'index.html');
       if (fs.existsSync(indexHtml)) {
+        res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
         res.sendFile(indexHtml);
       } else {
         res.status(404).send('Build artifacts not found.');

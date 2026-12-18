@@ -33,22 +33,6 @@ export interface NotificationSettings {
   leadMinutes: 5 | 15 | 30;
   notifyOnScheduleChange: boolean;
   notifyOnTomorrowPublished: boolean;
-  notifyOnRestore: boolean;
-  soundEnabled: boolean;
-}
-
-export type WidgetType =
-  | 'countdown'
-  | 'timeline24h'
-  | 'nextEvents'
-  | 'daySummary'
-  | 'tomorrowPreview'
-  | 'embedCode';
-
-export interface WidgetInstance {
-  id: string;
-  type: WidgetType;
-  size: 'compact' | 'wide';
 }
 
 export type StatsPeriod = 'today' | 'week' | 'month';
@@ -68,5 +52,4 @@ export interface InAppAlert {
   title: string;
   body: string;
   timestamp: string;
-  kind: 'warning' | 'info' | 'restore';
 }

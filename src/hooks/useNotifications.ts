@@ -11,8 +11,6 @@ const DEFAULT_SETTINGS: NotificationSettings = {
   leadMinutes: 15,
   notifyOnScheduleChange: true,
   notifyOnTomorrowPublished: true,
-  notifyOnRestore: true,
-  soundEnabled: true,
 };
 
 function loadSettings(): NotificationSettings {
@@ -25,9 +23,20 @@ function loadSettings(): NotificationSettings {
         ? parsed.leadMinutes
         : DEFAULT_SETTINGS.leadMinutes;
     return {
-      ...DEFAULT_SETTINGS,
-      ...parsed,
+      enabled: typeof parsed.enabled === 'boolean' ? parsed.enabled : DEFAULT_SETTINGS.enabled,
+      preOutageEnabled:
+        typeof parsed.preOutageEnabled === 'boolean'
+          ? parsed.preOutageEnabled
+          : DEFAULT_SETTINGS.preOutageEnabled,
       leadMinutes: validLead,
+      notifyOnScheduleChange:
+        typeof parsed.notifyOnScheduleChange === 'boolean'
+          ? parsed.notifyOnScheduleChange
+          : DEFAULT_SETTINGS.notifyOnScheduleChange,
+      notifyOnTomorrowPublished:
+        typeof parsed.notifyOnTomorrowPublished === 'boolean'
+          ? parsed.notifyOnTomorrowPublished
+          : DEFAULT_SETTINGS.notifyOnTomorrowPublished,
     };
   } catch {
     return DEFAULT_SETTINGS;
@@ -53,34 +62,6 @@ function saveSentKeys(set: Set<string>) {
   }
 }
 
-function playNotificationTone() {
-  try {
-    const AudioCtx =
-      window.AudioContext ||
-      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!AudioCtx) return;
-    const ctx = new AudioCtx();
-    const now = ctx.currentTime;
-
-    const notes = [587.33, 880];
-    notes.forEach((freq, i) => {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(freq, now + i * 0.14);
-      gain.gain.setValueAtTime(0.001, now + i * 0.14);
-      gain.gain.exponentialRampToValueAtTime(0.12, now + i * 0.14 + 0.03);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.14 + 0.32);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(now + i * 0.14);
-      osc.stop(now + i * 0.14 + 0.35);
-    });
-  } catch {
-    // ignore audio playback restrictions
-  }
-}
-
 async function dispatchBrowserNotification(title: string, body: string) {
   if (typeof window === 'undefined' || !('Notification' in window)) return;
   if (Notification.permission !== 'granted') return;
@@ -91,7 +72,7 @@ async function dispatchBrowserNotification(title: string, body: string) {
       if (reg) {
         await reg.showNotification(title, {
           body,
-          icon: '/pwa-192x192.png',
+          icon: '/pwa-192x192.png?v=2',
           badge: '/logo.png',
           tag: `venergo-${Date.now()}`,
         });
@@ -100,7 +81,7 @@ async function dispatchBrowserNotification(title: string, body: string) {
     }
     new Notification(title, {
       body,
-      icon: '/pwa-192x192.png',
+      icon: '/pwa-192x192.png?v=2',
     });
   } catch {
     // ignore notification API exceptions in restricted contexts
@@ -116,8 +97,13 @@ export function useNotifications(schedule: ScheduleData | null) {
     return 'denied';
   });
   const [alerts, setAlerts] = useState<InAppAlert[]>([]);
-  const sentKeysRef = useRef<Set<string>>(loadSentKeys());
-  const prevPowerOnRef = useRef<boolean | null>(null);
+  const sentKeysRef = useRef<Set<string> | null>(null);
+  const getSentKeys = useCallback(() => {
+    if (!sentKeysRef.current) {
+      sentKeysRef.current = loadSentKeys();
+    }
+    return sentKeysRef.current;
+  }, []);
   const prevTomorrowPubRef = useRef<boolean | null>(null);
   const prevTodaySnapshotRef = useRef<{ date: string; signature: string } | null>(null);
 
@@ -134,24 +120,20 @@ export function useNotifications(schedule: ScheduleData | null) {
   }, []);
 
   const pushAlert = useCallback(
-    (title: string, body: string, kind: InAppAlert['kind'], triggerBrowser = true) => {
+    (title: string, body: string, triggerBrowser = true) => {
       const kyiv = getKyivNow();
       const newAlert: InAppAlert = {
         id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
         title,
         body,
         timestamp: kyiv.shortTimeLabel,
-        kind,
       };
       setAlerts((prev) => [newAlert, ...prev].slice(0, 6));
-      if (settings.soundEnabled) {
-        playNotificationTone();
-      }
       if (triggerBrowser) {
         void dispatchBrowserNotification(title, body);
       }
     },
-    [settings.soundEnabled]
+    []
   );
 
   const dismissAlert = useCallback((id: string) => {
@@ -175,7 +157,6 @@ export function useNotifications(schedule: ScheduleData | null) {
     pushAlert(
       'Venergo · Очередь 6.1',
       `Тестовое уведомление: предупреждение за ${settings.leadMinutes} мин до отключения активно.`,
-      'warning',
       currentPerm === 'granted'
     );
   }, [permission, pushAlert, requestPermission, settings.leadMinutes]);
@@ -195,20 +176,20 @@ export function useNotifications(schedule: ScheduleData | null) {
     ) {
       const kyiv = getKyivNow();
       const key = `change:${schedule.todayDate}:${signature}`;
-      if (!sentKeysRef.current.has(key)) {
-        sentKeysRef.current.add(key);
-        saveSentKeys(sentKeysRef.current);
+      const sentKeys = getSentKeys();
+      if (!sentKeys.has(key)) {
+        sentKeys.add(key);
+        saveSentKeys(sentKeys);
         pushAlert(
           'График 6.1 изменён',
           `Обновлены интервалы отключений на сегодня (${kyiv.shortTimeLabel}).`,
-          'warning',
           true
         );
       }
     }
 
     prevTodaySnapshotRef.current = { date: schedule.todayDate, signature };
-  }, [schedule, settings.enabled, settings.notifyOnScheduleChange, pushAlert]);
+  }, [schedule, settings.enabled, settings.notifyOnScheduleChange, pushAlert, getSentKeys]);
 
   useEffect(() => {
     if (!schedule || !settings.enabled) return;
@@ -216,6 +197,8 @@ export function useNotifications(schedule: ScheduleData | null) {
     const evaluate = () => {
       const kyiv = getKyivNow();
       const state = computePowerState(schedule, kyiv);
+
+      const sentKeys = getSentKeys();
 
       // 1. Pre-outage lead notification
       if (settings.preOutageEnabled && state.isPowerOn && state.nextOutage) {
@@ -225,54 +208,30 @@ export function useNotifications(schedule: ScheduleData | null) {
           : schedule.todayDate;
         const key = `pre:${targetDate}:${state.nextOutage.start}:${settings.leadMinutes}`;
 
-        if (minsLeft > 0 && minsLeft <= settings.leadMinutes && !sentKeysRef.current.has(key)) {
-          sentKeysRef.current.add(key);
-          saveSentKeys(sentKeysRef.current);
+        if (minsLeft > 0 && minsLeft <= settings.leadMinutes && !sentKeys.has(key)) {
+          sentKeys.add(key);
+          saveSentKeys(sentKeys);
           pushAlert(
             `Скоро отключение света (через ${minsLeft} мин)`,
             `Очередь 6.1 · Отключение в ${state.nextOutage.start} до ${state.nextOutage.end}. Зарядите устройства.`,
-            'warning',
             true
           );
         }
       }
 
-      // 2. Power restoration transition
-      if (
-        prevPowerOnRef.current === false &&
-        state.isPowerOn &&
-        settings.notifyOnRestore
-      ) {
-        const key = `restore:${kyiv.dateStr}:${kyiv.hours}`;
-        if (!sentKeysRef.current.has(key)) {
-          sentKeysRef.current.add(key);
-          saveSentKeys(sentKeysRef.current);
-          pushAlert(
-            'Свет включен по графику 6.1',
-            state.nextOutage
-              ? `Следующее плановое отключение в ${state.nextOutage.start}.`
-              : 'До конца суток отключений больше не запланировано.',
-            'restore',
-            true
-          );
-        }
-      }
-      prevPowerOnRef.current = state.isPowerOn;
-
-      // 3. Tomorrow schedule published transition
+      // 2. Tomorrow schedule published transition
       if (
         prevTomorrowPubRef.current === false &&
         schedule.published.tomorrow &&
         settings.notifyOnTomorrowPublished
       ) {
         const key = `tom-pub:${schedule.tomorrowDate}`;
-        if (!sentKeysRef.current.has(key)) {
-          sentKeysRef.current.add(key);
-          saveSentKeys(sentKeysRef.current);
+        if (!sentKeys.has(key)) {
+          sentKeys.add(key);
+          saveSentKeys(sentKeys);
           pushAlert(
             'Опубликован график на завтра',
             `Доступно расписание для очереди 6.1 на ${schedule.tomorrowDate}.`,
-            'info',
             true
           );
         }
@@ -288,9 +247,9 @@ export function useNotifications(schedule: ScheduleData | null) {
     settings.enabled,
     settings.preOutageEnabled,
     settings.leadMinutes,
-    settings.notifyOnRestore,
     settings.notifyOnTomorrowPublished,
     pushAlert,
+    getSentKeys,
   ]);
 
   return {
