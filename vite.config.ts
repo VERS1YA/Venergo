@@ -116,8 +116,12 @@ export default defineConfig(() => {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2,json}'],
           ignoreURLParametersMatching: [/^v$/],
           navigateFallback: '/index.html',
-          navigateFallbackDenylist: [/^\/api\//, /^\/widgets\//],
+          navigateFallbackDenylist: [/^\/api\//, /^\/widgets\//, /^\/__/],
           runtimeCaching: [
+            {
+              urlPattern: ({ url }: { url: URL }) => url.pathname.startsWith('/api/'),
+              handler: 'NetworkOnly',
+            },
             {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
               handler: 'CacheFirst',

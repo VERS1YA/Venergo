@@ -469,6 +469,13 @@ async function startServer() {
     }
   });
 
+  app.use('/api', (_req: Request, res: Response) => {
+    res.status(404).json({
+      error: 'not_found',
+      message: 'Маршрут API не найден.',
+    });
+  });
+
   const httpServer = http.createServer(app);
 
   if (process.env.NODE_ENV !== 'production') {

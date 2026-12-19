@@ -274,8 +274,18 @@ export default function App() {
   }, []);
 
   const fetchServerStats = useCallback(() => {
-    void fetch('/api/stats', { cache: 'no-store' })
-      .then((statsRes) => (statsRes.ok ? statsRes.json() : null))
+    void fetch('/api/stats', {
+      cache: 'no-store',
+      credentials: 'same-origin',
+      headers: { Accept: 'application/json' },
+    })
+      .then((statsRes) => {
+        const contentType = statsRes.headers.get('content-type') || '';
+        if (!statsRes.ok || statsRes.redirected || !contentType.includes('application/json')) {
+          return null;
+        }
+        return statsRes.json();
+      })
       .then((statsJson: { days?: StatsHistoryMap } | null) => {
         if (statsJson?.days) {
           setStatsHistory((prev) => {
@@ -289,12 +299,42 @@ export default function App() {
   }, []);
 
   const fetchSchedule = useCallback(
-    async (force = false, fromButton = false) => {
+    async (force = false, fromButton = false, isRetry = false) => {
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        setErrorState((prev) => (prev?.code === 'network_error' ? null : prev));
+        setIsRefreshing(false);
+        return;
+      }
+
       setIsRefreshing(true);
+      const controller = new AbortController();
+      const timeoutId = window.setTimeout(() => controller.abort(), 12_000);
       try {
         const res = await fetch(`/api/schedule${force ? '?force=1' : ''}`, {
           cache: 'no-store',
+          credentials: 'same-origin',
+          headers: { Accept: 'application/json' },
+          signal: controller.signal,
         });
+
+        const contentType = res.headers.get('content-type') || '';
+        const isJson = contentType.includes('application/json');
+
+        if (res.redirected || !isJson) {
+          if (res.redirected || res.status === 401 || res.status === 403 || res.status === 200) {
+            setErrorState({
+              code: 'session_expired',
+              message: 'Сессия истекла — обновите страницу для повторного входа.',
+            });
+            return;
+          }
+          setErrorState({
+            code: 'server_unavailable',
+            message: `Сервер временно недоступен (${res.status}).`,
+          });
+          return;
+        }
+
         const json = await res.json();
 
         if (!res.ok) {
@@ -344,11 +384,22 @@ export default function App() {
           fetchServerStats();
         }
       } catch {
+        if (typeof navigator !== 'undefined' && !navigator.onLine) {
+          setErrorState((prev) => (prev?.code === 'network_error' ? null : prev));
+          return;
+        }
+        if (!isRetry && !fromButton) {
+          window.clearTimeout(timeoutId);
+          await new Promise((resolve) => window.setTimeout(resolve, 1200));
+          await fetchSchedule(force, false, true);
+          return;
+        }
         setErrorState({
           code: 'network_error',
           message: 'Нет соединения с сервером.',
         });
       } finally {
+        window.clearTimeout(timeoutId);
         setIsRefreshing(false);
       }
     },
@@ -358,6 +409,15 @@ export default function App() {
   useEffect(() => {
     void fetchSchedule(false);
     fetchServerStats();
+  }, [fetchSchedule, fetchServerStats]);
+
+  useEffect(() => {
+    const handleOnline = () => {
+      void fetchSchedule(false);
+      fetchServerStats();
+    };
+    window.addEventListener('online', handleOnline);
+    return () => window.removeEventListener('online', handleOnline);
   }, [fetchSchedule, fetchServerStats]);
 
   useEffect(() => {
@@ -527,10 +587,14 @@ export default function App() {
             </div>
             <button
               type="button"
-              onClick={handleManualRefresh}
+              onClick={
+                errorState.code === 'session_expired'
+                  ? () => window.location.reload()
+                  : handleManualRefresh
+              }
               className="text-sm underline underline-offset-4 whitespace-nowrap shrink-0 cursor-pointer"
             >
-              Повторить
+              {errorState.code === 'session_expired' ? 'Обновить' : 'Повторить'}
             </button>
           </div>
         )}
